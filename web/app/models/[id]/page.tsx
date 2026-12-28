@@ -38,7 +38,7 @@ export default function Detail() {
     <>
       <div className="det">
         <div className="stack">
-          <Stage mesh={mesh} old={old} mode={md0} color={colorOf(v.sample)} bed={bed?.bed ?? [220, 220, 250]} flat={v.sample?.startsWith('gear')} cut={md0 === '층' ? layer * 0.2 : undefined} message={err ?? (v.file ? `${extOf(v)} 파일은 3D로 볼 수 없어 이름만 기록했어요.` : '아직 3D 파일이 없어요. 새 버전으로 파일을 넣어 보세요.')}>
+          <Stage photo={v.thumb} mesh={mesh} old={old} mode={md0} color={colorOf(v.sample)} bed={bed?.bed ?? [220, 220, 250]} flat={v.sample?.startsWith('gear')} cut={md0 === '층' ? layer * 0.2 : undefined} message={err ?? (v.file ? `${extOf(v)} 파일은 3D로 볼 수 없어 이름만 기록했어요.` : '아직 3D 파일이 없어요. 새 버전으로 파일을 넣어 보세요.')}>
             <Link className="ic" style={{ left: 14 }} href="/models" aria-label="뒤로"><Icon n="back" /></Link><span className="ic" style={{ right: 14 }}><Heart m={m} /></span>
           </Stage>
           {s && <Seg label="3D 보기 방법" items={modes.map(x => [x, x] as const)} value={md0} onPick={setMode} />}
