@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { startAccount, watch } from '@/lib/account';
 import { start, useStore } from '@/lib/store';
 import { Mark } from './icons';
 
@@ -14,6 +15,7 @@ const NAV = [
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname(), { toast, broken, ready } = useStore(), [on, setOn] = useState(false);
   useEffect(start, []);
+  useEffect(() => { if (!ready) return; void startAccount(); return watch(); }, [ready]);
   useEffect(() => { if (!toast.n) return; setOn(true); const t = setTimeout(() => setOn(false), 2600); return () => clearTimeout(t); }, [toast.n]);
   return (
     <div id="app">

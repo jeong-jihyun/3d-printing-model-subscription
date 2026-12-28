@@ -4,6 +4,7 @@ import { dropFile, dropFiles, fileKey, loadData, putFile, saveData } from './db'
 import { forget } from './mesh/client';
 import { NO_FILTER, addLog, nextVersionName, today, type Filter } from './rules';
 import { empty, examples } from './seed';
+import { apply, type Docs } from './sync';
 import type { Data, MeshStat, Model, Origin, PrintLog, Setup, Unit, Version } from './types';
 
 interface State { data: Data; ready: boolean; broken: boolean; filter: Filter; toast: { n: number; text: string } }
@@ -24,8 +25,21 @@ export const toast = (text: string) => set({ toast: { n: s.toast.n + 1, text } }
 export const setFilter = (f: Partial<Filter>) => set({ filter: { ...s.filter, ...f } });
 export const clearFilter = () => set({ filter: { ...NO_FILTER, q: s.filter.q } });
 
-function change(f: (d: Data) => Data) {
+const hears = new Set<() => void>();
+/** 사람이 고쳤을 때만 알린다(서버에서 받은 것은 알리지 않음) */
+export const onChange = (f: () => void) => { hears.add(f); return () => { hears.delete(f); }; };
+export const getData = () => s.data;
+export async function putSynced(set: Docs, drop: string[]) {
+  if (!drop.length && !Object.keys(set).length) return;
+  change(d => apply(d, set, drop), true); await queue; await Promise.all(drop.filter(k => k.startsWith('m:')).map(k => dropFiles(k.slice(2)).catch(() => {})));
+}
+/** 이 기기의 내 자료를 비운다(예시는 처음 상태로) */
+export async function resetData() { const ids = s.data.models.map(m => m.id); change(() => ({ ...empty(), ...examples(), examples: true }), true); await queue; await Promise.all(ids.map(id => dropFiles(id).catch(() => {}))); }
+/** 다른 기기에서 넣은 버전의 3D 파일을 이 기기에도 넣는다 */
+export async function attach(m: Model, v: Version, f: File) { await putFile(fileKey(m.id, v.v), f); forget(fileKey(m.id, v.v)); }
+function change(f: (d: Data) => Data, quiet = false) {
   const data = f(s.data); set({ data });
+  if (!quiet) hears.forEach(h => h());
   queue = queue.then(() => saveData(data)).catch(() => { if (!s.broken) set({ broken: true }); });
 }
 const edit = (id: string, f: (m: Model) => Model) => change(d => ({ ...d, models: d.models.map(m => (m.id === id ? { ...f(m), updated: Date.now() } : m)) }));

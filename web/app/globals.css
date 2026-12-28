@@ -1375,3 +1375,5 @@ select.in {
 progress{width:100%;height:12px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:#e3e9fa}progress::-webkit-progress-bar{background:#e3e9fa}progress::-webkit-progress-value{background:var(--pri);border-radius:9px;transition:width .2s}progress::-moz-progress-bar{background:var(--pri)}
 .ck{width:26px;height:26px;margin:0 2px;flex:none;accent-color:var(--pri)}label.li{cursor:pointer}.pic.blank{place-items:center;color:#8fa6e8}.how{display:grid;gap:8px;font-size:15px;color:var(--mute)}.how b{color:var(--ink);font-weight:600}
 .stick{position:sticky;bottom:98px;z-index:5}@media (min-width:760px){.stick{bottom:20px}}
+/* 계정 */
+.av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--pri);flex:none}.go>.i{color:#8e98b4;width:18px;height:18px}.lnk{min-height:44px;font-size:15px;font-weight:600;text-align:center}.a{color:var(--pri);font-weight:600;text-decoration:underline;text-underline-offset:3px}.agree{align-items:flex-start;min-height:44px}

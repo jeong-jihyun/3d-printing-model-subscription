@@ -5,8 +5,9 @@ import { PATH_A, build, outline } from '../lib/mesh/build';
 import { parse3MF, parseFile, parseOBJ, parseSTL } from '../lib/mesh/parse';
 import { sampleSoup } from '../lib/mesh/shapes';
 import { NO_FILTER, addLog, cost, failReasons, find, fitsBed, grams, nextModel, nextVersionName, passes, printStats, printerName, shareText, statusOf, tooThick, usable } from '../lib/rules';
+import { apply, plan as syncPlan, print, toDocs, type Base, type Doc, type Remote } from '../lib/sync';
 import { MATS, PRINTERS, SETUP, empty, examples } from '../lib/seed';
-import type { MeshStat } from '../lib/types';
+import type { Data, MeshStat, Model } from '../lib/types';
 
 // 20×30×40 상자 (z가 위)
 const V = [0, 20].flatMap(x => [0, 30].flatMap(y => [0, 40].map(z => [x, y, z])));
@@ -67,4 +68,20 @@ describe('한꺼번에 등록', () => {
   test('3MF가 없으면 부품마다 따로', () => expect(plan(f('02_pot_v1_a.stl', '02_pot_v1_b.stl'), rows, []).map(x => x.name)).toEqual(['화분 a', '화분 b']));
   test('이미 있는 버전은 빼고 새 버전만', () => { const m = { ...examples().models[0], src: '01_clip', versions: [{ v: 'v1', date: '', note: '', file: { name: '01_clip_v1.stl', bytes: 1, ext: 'stl', unit: 'mm' as const } }] }, p = plan(f('01_clip_v1.stl', '01_clip_v2.stl'), rows, [m])[0]; expect(p.have).toBe(1); expect(p.versions.map(v => v.file.name)).toEqual(['01_clip_v2.stl']); expect(p.model).toBe(m); });
   test('목록과 크기 비교', () => { expect(sizeOff([80, 22, 18], [80.3, 22, 18])).toBe(false); expect(sizeOff([80, 22, 18], [81, 22, 18])).toBe(true); expect(sizeOff(undefined, [1, 1, 1])).toBe(false); });
+});
+
+describe('기기끼리 맞추기', () => {
+  // 서버 흉내: 번호가 맞을 때만 고친다
+  class Server { rows: Remote = {}; put(k: string, data: Doc | null, rev: number) { const r = this.rows[k]; if ((r?.rev ?? 0) !== rev) return null; this.rows[k] = { rev: rev + 1, data: data && JSON.parse(JSON.stringify(data)) }; return rev + 1; } }
+  class Device { d: Data = { ...empty(), ...examples(), examples: true }; base: Base = {}; constructor(public s: Server) {}
+    sync() { const p = syncPlan(toDocs(this.d), this.base, structuredClone(this.s.rows)); this.d = apply(this.d, p.set, p.drop); this.base = p.base; for (const x of p.push) { const r = this.s.put(x.key, x.data, x.rev); if (r) this.base[x.key] = { rev: r, h: print(x.data) }; } return p; } }
+  const model = (id: string, name: string, updated = 1): Model => ({ ...examples().models[0], id, name, updated, example: undefined, versions: [{ v: 'v1', date: '2026-12-28', note: '첫 버전' }] }), names = (x: Device) => x.d.models.filter(m => !m.example).map(m => m.name).sort();
+  const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b', two = () => { const s = new Server(), a = new Device(s), b = new Device(s); a.d.models.unshift(model(A, '하나')); a.sync(); b.sync(); return { s, a, b }; };
+  test('예시는 올리지 않고 내 것만 다른 기기로 간다', () => { const { s, a, b } = two(); expect(Object.keys(s.rows).sort()).toEqual(['m:' + A, 'set']); expect(names(b)).toEqual(['하나']); expect(a.sync().push).toEqual([]); expect(b.sync()).toMatchObject({ push: [], set: {}, drop: [] }); });
+  test('지우면 다른 기기에서도 지워진다', () => { const { a, b } = two(); b.d.models = b.d.models.filter(m => m.id !== A); b.sync(); a.sync(); expect(names(a)).toEqual([]); expect(a.sync().push).toEqual([]); });
+  test('한쪽이 지우고 한쪽이 고치면 고친 것을 살린다', () => { const { a, b } = two(); b.d.models = b.d.models.filter(m => m.id !== A); a.d.models = a.d.models.map(m => (m.id === A ? { ...m, name: '고침', updated: 9 } : m)); a.sync(); b.sync(); a.sync(); expect(names(a)).toEqual(['고침']); expect(names(b)).toEqual(['고침']); });
+  test('양쪽에서 버전을 더하면 둘 다 남고 이름은 나중 것', () => { const { a, b } = two(), add = (x: Device, v: string, name: string, updated: number) => { x.d.models = x.d.models.map(m => (m.id === A ? { ...m, name, updated, versions: [...m.versions, { v, date: '', note: v }] } : m)); }; add(a, 'v2', '가', 5); add(b, 'v3', '나', 7); a.sync(); b.sync(); a.sync(); for (const x of [a, b]) { const m = x.d.models.find(y => y.id === A)!; expect(m.name).toBe('나'); expect(m.versions.map(v => v.v)).toEqual(['v1', 'v2', 'v3']); } expect(b.sync().push).toEqual([]); });
+  test('새 기기를 이을 때 서버의 프린터 설정이 이긴다', () => { const { a, s } = two(); a.d.printers = [{ id: 'p', name: '내 것', bed: [1, 1, 1] }]; a.sync(); const c = new Device(s); c.d.models.unshift(model(B, '둘')); c.sync(); a.sync(); expect(c.d.printers.map(p => p.name)).toEqual(['내 것']); expect(names(a)).toEqual(['둘', '하나']); });
+  test('서버가 비워졌으면 다시 올린다', () => { const { a, s } = two(); s.rows = {}; expect(a.sync().push.length).toBe(2); expect(names(a)).toEqual(['하나']); });
+  test('칸 순서가 달라도 같은 내용', () => { expect(print({ a: 1, b: [{ c: 1, d: undefined }] })).toBe(print({ b: [{ c: 1 }], a: 1 })); expect(print(null)).toBe(''); });
 });

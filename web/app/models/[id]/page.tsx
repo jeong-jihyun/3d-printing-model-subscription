@@ -7,15 +7,15 @@ import { Icon, type IconName } from '@/components/icons';
 import { LogList } from '@/components/logs';
 import { Stage } from '@/components/stage';
 import { Badge, Heart, Pick, Seg, Sheet, Status, SubTop } from '@/components/ui';
-import { meshError, meshOf, type Loaded } from '@/lib/mesh/client';
+import { compute, meshError, meshOf, type Loaded } from '@/lib/mesh/client';
 import { WHY, cur, extOf, fitsBed, grams, hm, logsOf, md, nextVersionName, passed, rightsOk, statusOf } from '@/lib/rules';
-import { addVersion, pass as hint, removeLastVersion, removeModel, renameModel, toast, useStore, type Picked } from '@/lib/store';
+import { addVersion, attach, pass as hint, removeLastVersion, removeModel, renameModel, toast, useStore, type Picked } from '@/lib/store';
 import { colorOf } from '@/lib/colors';
 import type { Mode } from '@/lib/three/viewer';
-import { CATS, PERMS, type MeshStat, type Model, type Version } from '@/lib/types';
+import { CATS, PERMS, UNITS, type MeshStat, type Model, type Version } from '@/lib/types';
 
-function useMesh(m: Model | undefined, v: Version | undefined) {
-  const [r, set] = useState<{ k: string; mesh: Loaded | null; err?: string }>({ k: '', mesh: null }), k = m && v ? `${m.id}/${v.v}` : '';
+function useMesh(m: Model | undefined, v: Version | undefined, turn = 0) {
+  const [r, set] = useState<{ k: string; mesh: Loaded | null; err?: string }>({ k: '', mesh: null }), k = m && v ? `${m.id}/${v.v}/${turn}` : '';
   useEffect(() => {
     if (!m || !v) return; let dead = false;
     meshOf(m.id, v).then(mesh => { if (!dead) set({ k, mesh }); }).catch(e => { if (!dead) set({ k, mesh: null, err: meshError(e) }); });
@@ -31,19 +31,21 @@ export default function Detail() {
   const [sel, setSel] = useState<string | null>(null), [mode, setMode] = useState<Mode>('모양'), [tab, setTab] = useState<Tab>(hint.tab ?? '정보'), [bedId, setBed] = useState(''), [cut, setCut] = useState(60), [open, setOpen] = useState<'ver' | 'edit' | 'del' | null>(hint.fix !== undefined ? 'ver' : null), [fix, setFix] = useState(hint.fix ?? '');
   useEffect(() => { delete hint.tab; delete hint.fix; }, []);
   const v = m && (m.versions.find(x => x.v === sel) ?? cur(m)), at = m && v ? m.versions.indexOf(v) : 0, pv = at > 0 ? m!.versions[at - 1] : undefined;
-  const { mesh, err } = useMesh(m, v), { mesh: old } = useMesh(mode === '비교' ? m : undefined, mode === '비교' ? pv : undefined);
+  const [turn, setTurn] = useState(0), { mesh, err } = useMesh(m, v, turn), { mesh: old } = useMesh(mode === '비교' ? m : undefined, mode === '비교' ? pv : undefined);
   if (!m || !v) return <><SubTop title="모델" back="/models" /><p className="empty">지워졌거나 없는 모델이에요.</p></>;
   const s = v.stat, bed = d.printers.find(p => p.id === bedId) ?? d.printers[0], L = logsOf(d, m), pass = passed(d, m), ok = rightsOk(m), fail = L.find(l => !l.ok), modes: Mode[] = s ? ['모양', '치수', '층', ...(pv?.stat ? (['비교'] as const) : [])] : [], md0 = modes.includes(mode) ? mode : '모양', layers = s ? Math.max(1, Math.round(s.size[2] / 0.2)) : 1, layer = Math.max(1, Math.round((layers * cut) / 100));
+  const away = mesh === null && !err && !!s && !!v.file;
   const steps = [['파일', !!(s || v.file)], ['시험 출력', pass], ['권리 확인', ok], ['게시', m.listings.length > 0]] as const, stop = steps.findIndex(x => !x[1]);
   const info = ([['file', '파일 형식', v.sample ? 'STL' : v.file ? `${extOf(v)} · ${v.file.name}` : '파일 없음'], s && ['size', '크기', s.size.map(x => x.toFixed(1)).join(' × ') + ' mm'], s && ['wt', '예상 무게', `PLA 약 ${Math.max(1, Math.round(grams(s, d.mats[0])))} g`], L[0] && ['time', '최근 출력 시간', hm(L[0].mins)], s && ['shape', '모양', s.open ? `열린 곳 ${s.open.toLocaleString()}` : '구멍 없이 닫힘']].filter(Boolean) as [IconName, string, string][]);
   return (
     <>
       <div className="det">
         <div className="stack">
-          <Stage photo={v.thumb} mesh={mesh} old={old} mode={md0} color={colorOf(v.sample)} bed={bed?.bed ?? [220, 220, 250]} flat={v.sample?.startsWith('gear')} cut={md0 === '층' ? layer * 0.2 : undefined} message={err ?? (v.file ? `${extOf(v)} 파일은 3D로 볼 수 없어 이름만 기록했어요.` : '아직 3D 파일이 없어요. 새 버전으로 파일을 넣어 보세요.')}>
+          <Stage photo={v.thumb} mesh={mesh} old={old} mode={md0} color={colorOf(v.sample)} bed={bed?.bed ?? [220, 220, 250]} flat={v.sample?.startsWith('gear')} cut={md0 === '층' ? layer * 0.2 : undefined} message={err ?? (away ? '3D 파일은 넣은 기기에 있어요.' : v.file ? `${extOf(v)} 파일은 3D로 볼 수 없어 이름만 기록했어요.` : '아직 3D 파일이 없어요. 새 버전으로 파일을 넣어 보세요.')}>
             <Link className="ic" style={{ left: 14 }} href="/models" aria-label="뒤로"><Icon n="back" /></Link><span className="ic" style={{ right: 14 }}><Heart m={m} /></span>
           </Stage>
-          {s && <Seg label="3D 보기 방법" items={modes.map(x => [x, x] as const)} value={md0} onPick={setMode} />}
+          {away && <AttachFile m={m} v={v} onDone={() => setTurn(turn + 1)} />}
+          {s && !away && <Seg label="3D 보기 방법" items={modes.map(x => [x, x] as const)} value={md0} onPick={setMode} />}
           {s && md0 === '치수' && bed && <div className="row"><select className="in" style={{ flex: 1 }} aria-label="프린터 선택" value={bed.id} onChange={e => setBed(e.target.value)}>{d.printers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{fitsBed(s, bed) ? <Badge t="베드에 들어가요" tone="ok" /> : <Badge t="나눠야 해요" tone="bad" />}</div>}
           {s && md0 === '층' && <div className="card"><div className="hd" style={{ margin: 0 }}><label htmlFor="lay"><b>층 미리보기</b></label><span className="m">{layer} / {layers}층 · 높이 {Math.min(s.size[2], layer * 0.2).toFixed(1)}mm</span></div><input type="range" id="lay" min={1} max={100} value={cut} onChange={e => setCut(+e.target.value)} /></div>}
           {s && md0 === '비교' && pv?.stat && <Compare a={pv.v} b={v.v} x={pv.stat} y={s} g={q => grams(q, d.mats[0])} />}
@@ -76,6 +78,20 @@ export default function Detail() {
   );
 }
 
+/** 다른 기기에서 넣은 버전: 같은 파일을 골라 이 기기에서도 3D로 본다 */
+function AttachFile({ m, v, onDone }: { m: Model; v: Version; onDone: () => void }) {
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  async function pick(f?: File) {
+    if (!f || !v.file || !v.stat) return; setErr(''); setBusy(true);
+    try {
+      const s = (await compute({ ext: f.name.split('.').pop()!.toLowerCase(), buf: await f.arrayBuffer(), scale: UNITS[v.file.unit] })).stat;
+      if (!f.name.toLowerCase().endsWith('.' + v.file.ext) || s.tri !== v.stat.tri || s.size.some((x, i) => Math.abs(x - v.stat!.size[i]) > 0.05)) setErr(`${v.v}과 다른 파일이에요. ${v.file.name}을 골라 주세요.`);
+      else { await attach(m, v, f); onDone(); }
+    } catch (e) { setErr(meshError(e)); }
+    setBusy(false);
+  }
+  return <div><label className="btn full" style={{ position: 'relative' }}><Icon n="up" />{busy ? '파일을 읽고 있어요' : '이 기기에도 파일 넣기'}<input type="file" className="sr" accept={'.' + v.file!.ext} disabled={busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void pick(f); }} /></label>{err ? <p className="err-t" role="alert">{err}</p> : <p className="m" style={{ marginTop: 6 }}>{v.file!.name}</p>}</div>;
+}
 function Compare({ a, b, x, y, g }: { a: string; b: string; x: MeshStat; y: MeshStat; g: (s: MeshStat) => number }) {
   const rows: [string, (s: MeshStat) => string][] = [['가로', s => s.size[0].toFixed(1) + ' mm'], ['세로', s => s.size[1].toFixed(1) + ' mm'], ['높이', s => s.size[2].toFixed(1) + ' mm'], ['부피', s => s.vol.toFixed(1) + ' cm³'], ['예상 무게', s => `약 ${Math.max(1, Math.round(g(s)))} g`]];
   return <div className="card"><p className="m" style={{ marginBottom: 6 }}><b style={{ color: '#B4462F' }}>속의 코랄은 {a}</b>, <b style={{ color: 'var(--pri)' }}>비치는 파랑은 {b}</b></p><table><thead><tr><th scope="col"><span className="sr">항목</span></th><th scope="col">{a}</th><th scope="col">{b}</th></tr></thead><tbody>{rows.map(([n, f]) => <tr key={n}><td>{n}</td><td>{f(x)}</td><td>{f(x) === f(y) ? f(y) : <b style={{ color: 'var(--pri)' }}>{f(y)}</b>}</td></tr>)}</tbody></table></div>;

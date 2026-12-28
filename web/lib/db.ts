@@ -11,6 +11,9 @@ async function run<T>(store: 'data' | 'files', mode: IDBTransactionMode, f: (s: 
 }
 export const loadData = <T,>() => run<T | undefined>('data', 'readonly', s => s.get('main'));
 export const saveData = (v: unknown) => run('data', 'readwrite', s => s.put(v, 'main'));
+export const loadSync = <T,>() => run<T | undefined>('data', 'readonly', s => s.get('sync'));
+export const saveSync = (v: unknown) => run<unknown>('data', 'readwrite', s => (v ? s.put(v, 'sync') : s.delete('sync')) as IDBRequest<unknown>);
+export const allFiles = () => run('files', 'readonly', s => s.getAllKeys());
 export const fileKey = (model: string, v: string) => `${model}/${v}`;
 export const getFile = (k: string) => run<Blob | undefined>('files', 'readonly', s => s.get(k));
 export const putFile = (k: string, b: Blob) => run('files', 'readwrite', s => s.put(b, k));
