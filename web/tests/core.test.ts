@@ -1,0 +1,48 @@
+import { strToU8, zipSync } from 'fflate';
+import { describe, expect, test } from 'vitest';
+import { PATH_A, build, outline } from '../lib/mesh/build';
+import { parse3MF, parseFile, parseOBJ, parseSTL } from '../lib/mesh/parse';
+import { sampleSoup } from '../lib/mesh/shapes';
+import { NO_FILTER, find, fitsBed, grams, nextModel, nextVersionName, statusOf } from '../lib/rules';
+import { MATS, PRINTERS, empty, examples } from '../lib/seed';
+import type { MeshStat } from '../lib/types';
+
+// 20×30×40 상자 (z가 위)
+const V = [0, 20].flatMap(x => [0, 30].flatMap(y => [0, 40].map(z => [x, y, z])));
+const F = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]].flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]);
+const binary = (f = F) => { const b = new ArrayBuffer(84 + f.length * 50), v = new DataView(b); v.setUint32(80, f.length, true); f.forEach((t, i) => t.forEach((k, j) => V[k].forEach((x, a) => v.setFloat32(96 + i * 50 + j * 12 + a * 4, x, true)))); return b; };
+const buf = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
+const zip = (o: Record<string, string>) => { const u = zipSync(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, strToU8(v)]))); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer; };
+const meshXml = `<mesh><vertices>${V.map(([x, y, z]) => `<vertex x="${x}" y="${y}" z="${z}"/>`).join('')}</vertices><triangles>${F.map(t => `<triangle v1="${t[0]}" v2="${t[1]}" v3="${t[2]}"/>`).join('')}</triangles></mesh>`;
+const box = (s: MeshStat, k = 1) => { expect(s.size.map(x => +x.toFixed(3))).toEqual([20 * k, 30 * k, 40 * k]); expect(s.vol).toBeCloseTo(24 * k ** 3, 3); expect(s.open).toBe(0); };
+
+describe('3D 파일 읽기', () => {
+  test('STL 바이너리', () => { const m = build(parseSTL(binary()).p); box(m.stat); expect(m.stat.area).toBeCloseTo(52, 3); expect(m.stat.tri).toBe(12); });
+  test('STL 글자 방식', () => box(build(parseSTL(buf('solid a\n' + F.map(t => `facet normal 0 0 0\nouter loop\n${t.map(k => 'vertex ' + V[k].join(' ')).join('\n')}\nendloop\nendfacet`).join('\n') + '\nendsolid')).p).stat));
+  test('OBJ 네모 면', () => box(build(parseOBJ(buf(V.map(v => 'v ' + v.join(' ')).join('\n') + '\nf 1 2 4 3\nf 5 7 8 6\nf 1 5 6 2\nf 3 4 8 7\nf 1 3 7 5\nf 2 6 8 4')).p).stat));
+  test('3MF 단위와 이동', () => {
+    const s = parse3MF(zip({ '3D/3dmodel.model': `<model unit="centimeter"><resources><object id="1" type="model">${meshXml}</object></resources><build><item objectid="1" transform="1 0 0 0 1 0 0 0 1 5 5 0"/></build></model>` })); box(build(s.p, { parts: s.parts }).stat, 10);
+  });
+  test('3MF 다른 파일을 가리키는 부품 두 개, 끈 부품은 뺀다', () => {
+    const s = parse3MF(zip({
+      '_rels/.rels': '<Relationships><Relationship Target="/3D/3dmodel.model" Id="r" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>', '3D/Objects/a.model': `<model unit="millimeter"><resources><object id="7" type="model">${meshXml}</object></resources><build/></model>`,
+      '3D/3dmodel.model': `<model unit="millimeter" xmlns:p="x"><resources><object id="2" type="model"><components><component p:path="/3D/Objects/a.model" objectid="7" transform="0 1 0 -1 0 0 0 0 1 0 0 0"/></components></object></resources><build><item objectid="2"/><item objectid="2" transform="1 0 0 0 1 0 0 0 1 100 0 0"/><item objectid="2" printable="0"/></build></model>`,
+    })), m = build(s.p, { parts: s.parts }); // 90도 돌렸으므로 가로·세로가 바뀐다
+    expect(m.stat.parts.map(p => p.map(Math.round))).toEqual([[30, 20, 40], [30, 20, 40]]); expect(Math.round(m.stat.size[0])).toBe(130); expect(m.stat.vol).toBeCloseTo(48, 3);
+  });
+  test('구멍 난 모양은 열린 모서리로 알려 준다', () => expect(build(parseSTL(binary(F.slice(1))).p).stat.open).toBe(3));
+  test('잘못된 파일은 오류', () => { expect(() => parseFile('stl', buf('hello'))).toThrow(); expect(() => parseFile('3mf', buf('hello'))).toThrow(); expect(() => parseFile('step', buf('x'))).toThrow(); });
+  test('노즐 길: 상자 모서리 방향이 가장 멀다', () => { const o = outline(build(parseSTL(binary()).p)); expect(Math.max(...o.slice(0, PATH_A))).toBeCloseTo(Math.hypot(10, 15), 0); expect(Math.min(...o)).toBeGreaterThan(9); });
+  test('예시 화병은 닫힌 모양', () => { const s = sampleSoup('vase-v3'), m = build(s.p, { tol: 0.01 }); expect(m.stat.open).toBe(0); expect(Math.round(m.stat.size[2])).toBe(130); });
+});
+
+describe('판정 규칙', () => {
+  const d = { ...empty(), ...examples() }, by = (n: string) => d.models.find(m => m.id === 'ex-' + n)!;
+  test('상태', () => expect(['vase', 'gear', 'robot', 'stand', 'box', 'clip'].map(n => statusOf(d, by(n)))).toEqual(['다시 출력', '게시됨', '권리 확인', '공개 가능', '다시 출력', '게시됨']));
+  test('새 버전을 만들면 예전 성공은 이어받지 않는다', () => { const m = { ...by('gear') }; m.versions = [...m.versions, { v: 'v3', date: '2026-12-28', note: '' }]; expect(statusOf(d, m)).toBe('다시 출력'); });
+  test('리믹스는 원본 출처까지 있어야 권리 확인이 끝난다', () => { const m = structuredClone(by('robot')); m.rights.perms = ['허용', '금지', '금지', '금지']; expect(statusOf(d, m)).toBe('권리 확인'); m.rights.source = 'https://example.com'; expect(statusOf(d, m)).toBe('공개 가능'); });
+  test('다음에 뽑을 모델과 버전 이름', () => { expect(nextModel(d)?.id).toBe('ex-vase'); expect(nextVersionName(by('vase'))).toBe('v4'); });
+  test('무게: 얇은 벽은 부피를 넘지 않는다', () => { const s = { vol: 24, area: 52 } as MeshStat; expect(grams(s, MATS[0], 100)).toBeCloseTo(24 * 1.24, 3); expect(grams(s, MATS[0], 0)).toBeCloseTo(52 * 0.08 * 1.24, 3); expect(grams({ vol: 1, area: 100 } as MeshStat, MATS[0])).toBeCloseTo(1.24, 3); });
+  test('베드: 옆으로 돌리면 들어가는 것, 높이가 넘는 것', () => { const s = (p: [number, number, number][]) => ({ parts: p }) as MeshStat, P = { ...PRINTERS[0], bed: [100, 200, 150] as [number, number, number] }; expect(fitsBed(s([[190, 90, 10]]), P)).toBe(true); expect(fitsBed(s([[50, 50, 151]]), P)).toBe(false); expect(fitsBed(s([[50, 50, 50], [201, 10, 10]]), P)).toBe(false); });
+  test('찾기와 거르기', () => { expect(find(d, { ...NO_FILTER, q: '로봇' }).length).toBe(1); expect(find(d, { ...NO_FILTER, fav: true }).length).toBe(3); expect(find(d, { ...NO_FILTER, status: '출력 필요' }).length).toBe(2); expect(find(d, { ...NO_FILTER, sort: '이름' })[0].name).toBe('기어 모델'); });
+});

@@ -1,0 +1,40 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { Icon } from '@/components/icons';
+import { Sheet, TabTop } from '@/components/ui';
+import { mb } from '@/lib/rules';
+import { removeExamples, restoreExamples, setMats, setPrinters, toast, useStore } from '@/lib/store';
+import type { Printer } from '@/lib/types';
+
+export default function My() {
+  const { data: d } = useStore(), [edit, setEdit] = useState<Printer | 'new' | null>(null), [mat, setMat] = useState(false), [ex, setEx] = useState(false), [free, setFree] = useState('');
+  const files = d.models.flatMap(m => m.versions).filter(v => v.file), used = files.reduce((n, v) => n + v.file!.bytes, 0);
+  useEffect(() => { void navigator.storage?.estimate?.().then(e => { if (e.quota) setFree(mb(e.quota - (e.usage ?? 0)).replace(/(\d+)\.\dMB/, (_, x) => (+x > 1024 ? (+x / 1024).toFixed(0) + 'GB' : x + 'MB'))); }); }, []);
+  return (
+    <>
+      <TabTop title="마이" />
+      <div className="two">
+        <div className="stack">
+          <section className="stat"><h2>나의 작업실</h2><div><p>모델<b>{d.models.length}개</b></p><p>버전<b>{d.models.reduce((n, m) => n + m.versions.length, 0)}개</b></p><p>3D 파일<b>{files.length}개</b></p></div></section>
+          <section className="card"><h2 style={{ marginBottom: 8 }}>저장</h2><dl className="kv"><dt>내 3D 파일</dt><dd>{files.length ? mb(used) : '없음'}</dd>{free && <><dt>이 기기에 남은 공간</dt><dd>약 {free}</dd></>}</dl><p className="m" style={{ marginTop: 10 }}>지금은 이 브라우저에만 저장돼요. 브라우저 기록을 지우면 함께 사라지니 원본 파일은 따로 보관해 주세요. 로그인 저장은 3단계에서 붙입니다.</p></section>
+          {d.examples ? <button className="btn" onClick={() => setEx(true)}>예시 모델 지우기</button> : <button className="btn" onClick={() => { restoreExamples(); toast('예시를 다시 넣었어요'); }}>예시 모델 넣기</button>}
+        </div>
+        <div className="stack">
+          <section className="card"><div className="hd"><h2>내 프린터</h2><button onClick={() => setEdit('new')}><Icon n="plus" />추가</button></div>{d.printers.map(p => <button className="ln" key={p.id} onClick={() => setEdit(p)}>{/* eslint-disable-next-line @next/next/no-img-element */}<img className="pic" style={{ width: 64, height: 56 }} src="/img/printer.webp" alt="" /><span className="g"><b>{p.name}</b><br /><small>베드 {p.bed.join(' × ')} mm</small></span><Icon n="next" /></button>)}</section>
+          <section className="card"><div className="hd"><h2>재료 단가</h2><button onClick={() => setMat(true)}>고치기</button></div>{d.mats.map(m => <div className="ln" key={m.id}><b className="g">{m.id}</b><span>{m.won.toLocaleString()}원 / kg</span></div>)}</section>
+        </div>
+      </div>
+      {edit && <PrinterSheet p={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {mat && <MatSheet onClose={() => setMat(false)} />}
+      {ex && <Sheet title="예시 모델을 지울까요?" onClose={() => setEx(false)}><p style={{ marginBottom: 16 }}>예시 모델과 예시 출력 기록만 지워요. 직접 넣은 모델은 그대로 있고, 예시는 언제든 다시 넣을 수 있어요. 예시에 직접 추가한 버전도 함께 지워집니다.</p><div className="row"><button className="btn full" onClick={() => setEx(false)}>그대로 두기</button><button className="btn k full" onClick={() => { removeExamples(); setEx(false); toast('예시를 지웠어요'); }}>지우기</button></div></Sheet>}
+    </>
+  );
+}
+function PrinterSheet({ p, onClose }: { p: Printer | null; onClose: () => void }) {
+  const { data: d } = useStore(), [name, setName] = useState(p?.name ?? ''), [bed, setBed] = useState((p?.bed ?? [220, 220, 250]).map(String)), ok = name.trim() && bed.every(x => +x >= 50 && +x <= 2000);
+  return <Sheet title={p ? '프린터 고치기' : '프린터 추가'} onClose={onClose}><form onSubmit={e => { e.preventDefault(); if (!ok) return; const q: Printer = { id: p?.id ?? crypto.randomUUID(), name: name.trim(), bed: bed.map(Number) as Printer['bed'] }; setPrinters(p ? d.printers.map(x => (x.id === p.id ? q : x)) : [...d.printers, q]); toast('프린터를 저장했어요'); onClose(); }}><div><label className="f" htmlFor="pn">이름</label><input className="in" id="pn" required maxLength={40} value={name} onChange={e => setName(e.target.value)} /></div><div className="bedrow">{['가로', '세로', '높이'].map((n, i) => <div key={n}><label className="f" htmlFor={'b' + i}>{n} <span>mm</span></label><input className="in" id={'b' + i} type="number" inputMode="numeric" min={50} max={2000} required value={bed[i]} onChange={e => setBed(bed.map((x, k) => (k === i ? e.target.value : x)))} /></div>)}</div><button className="btn p">저장</button>{p && d.printers.length > 1 && <button type="button" className="btn danger" onClick={() => { setPrinters(d.printers.filter(x => x.id !== p.id)); toast('프린터를 지웠어요'); onClose(); }}><Icon n="bin" />지우기</button>}</form></Sheet>;
+}
+function MatSheet({ onClose }: { onClose: () => void }) {
+  const { data: d } = useStore(), [w, setW] = useState(d.mats.map(m => String(m.won)));
+  return <Sheet title="재료 단가" onClose={onClose}><form onSubmit={e => { e.preventDefault(); setMats(d.mats.map((m, i) => ({ ...m, won: Math.max(0, Math.round(+w[i] || 0)) }))); toast('단가를 저장했어요'); onClose(); }}>{d.mats.map((m, i) => <div key={m.id}><label className="f" htmlFor={'m' + m.id}>{m.id} <span>1kg에 몇 원</span></label><input className="in" id={'m' + m.id} type="number" inputMode="numeric" min={0} max={1000000} required value={w[i]} onChange={e => setW(w.map((x, k) => (k === i ? e.target.value : x)))} /></div>)}<button className="btn p">저장</button></form></Sheet>;
+}
