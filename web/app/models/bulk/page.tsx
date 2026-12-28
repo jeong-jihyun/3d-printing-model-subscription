@@ -43,7 +43,7 @@ export default function Bulk() {
             if (v === p.versions[p.versions.length - 1]) {
               if (s.open) r.warn.push(`열린 모서리 ${s.open.toLocaleString()}곳`);
               if (!d.printers.some(x => fitsBed(s, x))) r.warn.push('프린터 베드보다 큼');
-              if (sizeOff(v.size, s.size)) r.warn.push('목록과 크기가 다름');
+              if (sizeOff(v.size, s.size) && !s.parts.some(x => !sizeOff(v.size, x))) r.warn.push('목록과 크기가 다름');
               if (Math.max(...s.size) < 2) r.warn.push('너무 작음. 단위 확인');
             }
           } catch (e) { r.err = (e as Error).message === 'size' ? '200MB가 넘어요' : meshError(e); r.on = false; }
