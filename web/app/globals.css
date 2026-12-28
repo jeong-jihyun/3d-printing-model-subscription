@@ -1367,3 +1367,7 @@ select.in {
 .sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.drop{position:relative}.drop:focus-within{outline:3px solid #8fa8f0;outline-offset:2px}.li .pic.none,.mc .pic.none{display:grid}
 
 .fb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.busy.low{inset:auto 0 0;padding:10px 16px;background:#ffffffcc;font-size:14px}
+/* 출력 기록 */
+.s76{width:76px;height:64px;flex:none}.s76.none{display:grid}.halves{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tip.cool{background:var(--soft);color:var(--navy)}
+.cards{display:grid;gap:14px}@media (min-width:760px){.cards{grid-template-columns:1fr 1fr}}@media (min-width:1160px){.cards{grid-template-columns:repeat(3,1fr)}}
+.eq .pic.none{display:grid}.li,.ln{text-align:left}

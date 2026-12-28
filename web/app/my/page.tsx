@@ -1,22 +1,29 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { Sheet, TabTop } from '@/components/ui';
-import { mb } from '@/lib/rules';
-import { removeExamples, restoreExamples, setMats, setPrinters, toast, useStore } from '@/lib/store';
+import { NO_FILTER, mb, passes, printStats } from '@/lib/rules';
+import { MORE_MATS } from '@/lib/seed';
+import { pass, removeExamples, restoreExamples, setFilter, setMats, setPrinters, toast, useStore } from '@/lib/store';
 import type { Printer } from '@/lib/types';
 
 export default function My() {
   const { data: d } = useStore(), [edit, setEdit] = useState<Printer | 'new' | null>(null), [mat, setMat] = useState(false), [ex, setEx] = useState(false), [free, setFree] = useState('');
-  const files = d.models.flatMap(m => m.versions).filter(v => v.file), used = files.reduce((n, v) => n + v.file!.bytes, 0);
+  const files = d.models.flatMap(m => m.versions).filter(v => v.file), used = files.reduce((n, v) => n + v.file!.bytes, 0), st = printStats(d.logs);
   useEffect(() => { void navigator.storage?.estimate?.().then(e => { if (e.quota) setFree(mb(e.quota - (e.usage ?? 0)).replace(/(\d+)\.\dMB/, (_, x) => (+x > 1024 ? (+x / 1024).toFixed(0) + 'GB' : x + 'MB'))); }); }, []);
   return (
     <>
       <TabTop title="마이" />
       <div className="two">
         <div className="stack">
-          <section className="stat"><h2>나의 작업실</h2><div><p>모델<b>{d.models.length}개</b></p><p>버전<b>{d.models.reduce((n, m) => n + m.versions.length, 0)}개</b></p><p>3D 파일<b>{files.length}개</b></p></div></section>
-          <section className="card"><h2 style={{ marginBottom: 8 }}>저장</h2><dl className="kv"><dt>내 3D 파일</dt><dd>{files.length ? mb(used) : '없음'}</dd>{free && <><dt>이 기기에 남은 공간</dt><dd>약 {free}</dd></>}</dl><p className="m" style={{ marginTop: 10 }}>지금은 이 브라우저에만 저장돼요. 브라우저 기록을 지우면 함께 사라지니 원본 파일은 따로 보관해 주세요. 로그인 저장은 3단계에서 붙입니다.</p></section>
+          <section className="stat"><h2>나의 통계</h2><div><p>출력<b>{st.n}회</b></p><p>출력 시간<b>{st.mins < 60 ? `${st.mins}분` : `${Math.round(st.mins / 60)}시간`}</b></p><p>성공률<b>{st.rate === null ? '–' : `${st.rate}%`}</b></p></div></section>
+          <nav className="card" aria-label="바로 가기">
+            <Link className="ln" href="/models" onClick={() => setFilter({ ...NO_FILTER, fav: true })}><Icon n="heart" /><b className="g">관심 모델</b><small>{d.models.filter(m => m.fav).length}개</small><Icon n="next" /></Link>
+            <Link className="ln" href="/prints" onClick={() => { pass.prints = '통과 설정'; }}><Icon n="ok" /><b className="g">통과 설정</b><small>{passes(d.logs).length}개</small><Icon n="next" /></Link>
+            <Link className="ln" href="/prints/setup"><Icon n="fil" /><b className="g">기본 출력 설정</b><small>{d.setup.mat} · {d.setup.layer}mm</small><Icon n="next" /></Link>
+          </nav>
+          <section className="card"><h2 style={{ marginBottom: 8 }}>저장</h2><dl className="kv"><dt>모델 / 버전</dt><dd>{d.models.length}개 / {d.models.reduce((n, m) => n + m.versions.length, 0)}개</dd><dt>내 3D 파일</dt><dd>{files.length ? `${files.length}개 · ${mb(used)}` : '없음'}</dd>{free && <><dt>이 기기에 남은 공간</dt><dd>약 {free}</dd></>}</dl><p className="m" style={{ marginTop: 10 }}>지금은 이 브라우저에만 저장돼요. 브라우저 기록을 지우면 함께 사라지니 원본 파일은 따로 보관해 주세요. 로그인 저장은 3단계에서 붙입니다.</p></section>
           {d.examples ? <button className="btn" onClick={() => setEx(true)}>예시 모델 지우기</button> : <button className="btn" onClick={() => { restoreExamples(); toast('예시를 다시 넣었어요'); }}>예시 모델 넣기</button>}
         </div>
         <div className="stack">
@@ -35,6 +42,12 @@ function PrinterSheet({ p, onClose }: { p: Printer | null; onClose: () => void }
   return <Sheet title={p ? '프린터 고치기' : '프린터 추가'} onClose={onClose}><form onSubmit={e => { e.preventDefault(); if (!ok) return; const q: Printer = { id: p?.id ?? crypto.randomUUID(), name: name.trim(), bed: bed.map(Number) as Printer['bed'] }; setPrinters(p ? d.printers.map(x => (x.id === p.id ? q : x)) : [...d.printers, q]); toast('프린터를 저장했어요'); onClose(); }}><div><label className="f" htmlFor="pn">이름</label><input className="in" id="pn" required maxLength={40} value={name} onChange={e => setName(e.target.value)} /></div><div className="bedrow">{['가로', '세로', '높이'].map((n, i) => <div key={n}><label className="f" htmlFor={'b' + i}>{n} <span>mm</span></label><input className="in" id={'b' + i} type="number" inputMode="numeric" min={50} max={2000} required value={bed[i]} onChange={e => setBed(bed.map((x, k) => (k === i ? e.target.value : x)))} /></div>)}</div><button className="btn p">저장</button>{p && d.printers.length > 1 && <button type="button" className="btn danger" onClick={() => { setPrinters(d.printers.filter(x => x.id !== p.id)); toast('프린터를 지웠어요'); onClose(); }}><Icon n="bin" />지우기</button>}</form></Sheet>;
 }
 function MatSheet({ onClose }: { onClose: () => void }) {
-  const { data: d } = useStore(), [w, setW] = useState(d.mats.map(m => String(m.won)));
-  return <Sheet title="재료 단가" onClose={onClose}><form onSubmit={e => { e.preventDefault(); setMats(d.mats.map((m, i) => ({ ...m, won: Math.max(0, Math.round(+w[i] || 0)) }))); toast('단가를 저장했어요'); onClose(); }}>{d.mats.map((m, i) => <div key={m.id}><label className="f" htmlFor={'m' + m.id}>{m.id} <span>1kg에 몇 원</span></label><input className="in" id={'m' + m.id} type="number" inputMode="numeric" min={0} max={1000000} required value={w[i]} onChange={e => setW(w.map((x, k) => (k === i ? e.target.value : x)))} /></div>)}<button className="btn p">저장</button></form></Sheet>;
+  const { data: d } = useStore(), [list, setList] = useState(d.mats.map(m => ({ ...m, w: String(m.won) }))), more = MORE_MATS.filter(x => !list.some(m => m.id === x.id));
+  return (
+    <Sheet title="재료 단가" onClose={onClose}><form onSubmit={e => { e.preventDefault(); setMats(list.map(({ w, ...m }) => ({ ...m, won: Math.max(0, Math.round(+w || 0)) }))); toast('단가를 저장했어요'); onClose(); }}>
+      {list.map((m, i) => <div key={m.id}><label className="f" htmlFor={'m' + m.id}>{m.id} <span>1kg에 몇 원</span></label><input className="in" id={'m' + m.id} type="number" inputMode="numeric" min={0} max={1000000} required value={m.w} onChange={e => setList(list.map((x, k) => (k === i ? { ...x, w: e.target.value } : x)))} /></div>)}
+      {more.length > 0 && <fieldset><legend>재료 더하기</legend><div className="wrap">{more.map(x => <button type="button" className="btn s" key={x.id} onClick={() => setList([...list, { ...x, w: String(x.won) }])}><Icon n="plus" />{x.id}</button>)}</div></fieldset>}
+      <button className="btn p">저장</button>
+    </form></Sheet>
+  );
 }

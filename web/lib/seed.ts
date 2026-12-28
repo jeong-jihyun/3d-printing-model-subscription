@@ -1,9 +1,12 @@
-import type { Data, MeshStat, Model, Perm, PrintLog, Printer, Material } from './types';
+import type { Data, MeshStat, Setup, Model, Perm, PrintLog, Printer, Material } from './types';
 import stats from './sample-stats.json';
 
 export const PRINTERS: Printer[] = [{ id: 'e3', name: 'Ender-3 V3 SE', bed: [220, 220, 250] }];
 export const MATS: Material[] = [{ id: 'PLA', density: 1.24, won: 20000 }, { id: 'PETG', density: 1.27, won: 24000 }, { id: 'TPU', density: 1.21, won: 33000 }];
-export const empty = (): Data => ({ ver: 1, models: [], logs: [], printers: structuredClone(PRINTERS), mats: structuredClone(MATS), examples: false });
+export const SETUP: Setup = { printer: 'e3', mat: 'PLA', nozzle: 0.4, layer: 0.2, infill: 15, support: false };
+/** 필요할 때 골라 넣는 재료(밀도 g/cm³, 단가는 처음 값) */
+export const MORE_MATS: Material[] = [{ id: 'ABS', density: 1.04, won: 20000 }, { id: 'ASA', density: 1.07, won: 30000 }, { id: '나일론', density: 1.14, won: 50000 }, { id: 'PC', density: 1.2, won: 45000 }];
+export const empty = (): Data => ({ ver: 1, models: [], logs: [], printers: structuredClone(PRINTERS), mats: structuredClone(MATS), setup: { ...SETUP }, examples: false });
 
 const S = stats as unknown as Record<string, MeshStat>;
 const model = (id: string, name: string, cat: string, fav: boolean, vs: [string, string][], origin: Model['rights']['origin'], perms: string, listings: Model['listings'], n: number): Model => ({

@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { TONE, cur, md, hm, statusOf, type StatusName } from '@/lib/rules';
+import { TONE, cur, statusOf, type StatusName } from '@/lib/rules';
 import { toggleFav, useStore } from '@/lib/store';
-import type { Model, PrintLog, Version } from '@/lib/types';
+import type { Model, Version } from '@/lib/types';
 import { Icon } from './icons';
 
 export const Badge = ({ t, tone = '' }: { t: string; tone?: string }) => <span className={`b ${tone}`}>{t}</span>;
@@ -22,10 +22,6 @@ export function Heart({ m }: { m: Model }) {
 export function Tile({ m }: { m: Model }) {
   const { data } = useStore();
   return <article className="mc"><Link href={`/models/${m.id}`}><Thumb v={cur(m)} /><div className="tx"><h3>{m.name}</h3><Status s={statusOf(data, m)} /></div></Link><Heart m={m} /></article>;
-}
-export function LogRow({ l }: { l: PrintLog }) {
-  const { data } = useStore(), m = data.models.find(x => x.id === l.model); if (!m) return null;
-  return <div className="li"><Thumb v={m.versions.find(v => v.v === l.v) ?? cur(m)} /><div><b>{m.name} {l.v}</b><small>{md(l.date)} · {hm(l.mins)}{l.why && <><br />{l.why}{l.memo && ` · ${l.memo}`}</>}</small></div><Badge t={l.ok ? '성공' : '실패'} tone={l.ok ? 'ok' : 'bad'} /></div>;
 }
 export function Seg<T extends string>({ items, value, onPick, label }: { items: readonly (readonly [T, string])[]; value: T; onPick: (v: T) => void; label: string }) {
   return <div className="seg" role="group" aria-label={label}>{items.map(([k, n]) => <button type="button" key={k} className={value === k ? 'on' : ''} aria-pressed={value === k} onClick={() => onPick(k)}>{n}</button>)}</div>;

@@ -3,8 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { PATH_A, build, outline } from '../lib/mesh/build';
 import { parse3MF, parseFile, parseOBJ, parseSTL } from '../lib/mesh/parse';
 import { sampleSoup } from '../lib/mesh/shapes';
-import { NO_FILTER, find, fitsBed, grams, nextModel, nextVersionName, statusOf } from '../lib/rules';
-import { MATS, PRINTERS, empty, examples } from '../lib/seed';
+import { NO_FILTER, addLog, cost, failReasons, find, fitsBed, grams, nextModel, nextVersionName, passes, printStats, printerName, shareText, statusOf, tooThick, usable } from '../lib/rules';
+import { MATS, PRINTERS, SETUP, empty, examples } from '../lib/seed';
 import type { MeshStat } from '../lib/types';
 
 // 20×30×40 상자 (z가 위)
@@ -45,4 +45,15 @@ describe('판정 규칙', () => {
   test('무게: 얇은 벽은 부피를 넘지 않는다', () => { const s = { vol: 24, area: 52 } as MeshStat; expect(grams(s, MATS[0], 100)).toBeCloseTo(24 * 1.24, 3); expect(grams(s, MATS[0], 0)).toBeCloseTo(52 * 0.08 * 1.24, 3); expect(grams({ vol: 1, area: 100 } as MeshStat, MATS[0])).toBeCloseTo(1.24, 3); });
   test('베드: 옆으로 돌리면 들어가는 것, 높이가 넘는 것', () => { const s = (p: [number, number, number][]) => ({ parts: p }) as MeshStat, P = { ...PRINTERS[0], bed: [100, 200, 150] as [number, number, number] }; expect(fitsBed(s([[190, 90, 10]]), P)).toBe(true); expect(fitsBed(s([[50, 50, 151]]), P)).toBe(false); expect(fitsBed(s([[50, 50, 50], [201, 10, 10]]), P)).toBe(false); });
   test('찾기와 거르기', () => { expect(find(d, { ...NO_FILTER, q: '로봇' }).length).toBe(1); expect(find(d, { ...NO_FILTER, fav: true }).length).toBe(3); expect(find(d, { ...NO_FILTER, status: '출력 필요' }).length).toBe(2); expect(find(d, { ...NO_FILTER, sort: '이름' })[0].name).toBe('기어 모델'); });
+});
+
+describe('출력 기록', () => {
+  const d = { ...empty(), ...examples() }, L = d.logs, base = L[1];
+  test('통계', () => { expect(printStats(L)).toEqual({ n: 8, ok: 4, mins: 1259, rate: 50 }); expect(printStats([]).rate).toBeNull(); });
+  test('실패 이유는 많은 순서', () => expect(failReasons(L)[0]).toEqual(['층 분리', 2]));
+  test('설정이 하나라도 다르면 다른 통과 조합', () => { const x = (o: object, i: number) => ({ ...base, id: 'n' + i, ...o }); expect(passes([base, x({}, 1), x({ infill: 25 }, 2), x({ mat: 'PETG' }, 3), x({ v: 'v9' }, 4), x({ ok: false }, 5)]).map(p => p.n)).toEqual([2, 1, 1, 1]); });
+  test('날짜 순서, 고치면 겹치지 않는다', () => { const a = addLog(L, { ...base, id: 'n', date: '2026-12-22' }); expect(a.map(l => l.date)).toEqual([...a.map(l => l.date)].sort().reverse()); expect(addLog(L, { ...base, mins: 1 }).length).toBe(L.length); expect(addLog(L, { ...base, id: 'n', date: L[0].date })[0].id).toBe('n'); });
+  test('성공을 적으면 상태가 바뀐다', () => { const vase = d.models[0]; expect(statusOf({ ...d, logs: addLog(L, { ...base, id: 'n', model: vase.id, v: 'v3', date: '2026-12-28' }) }, vase)).toBe('공개 가능'); });
+  test('지운 프린터: 기록은 이름을 지키고 설정은 있는 것으로 바꾼다', () => { const e = { ...d, printers: [{ ...PRINTERS[0], id: 'z', name: '새것' }] }; expect(printerName(e, { printer: 'e3', printerName: '옛것' })).toBe('옛것'); expect(usable(e, SETUP).printer).toBe('z'); });
+  test('재료비, 두꺼운 층, 설명글', () => { expect(cost(d, 'PLA', 50)).toBe(1000); expect(tooThick({ ...SETUP, layer: 0.32 })).toBe(false); expect(tooThick({ ...SETUP, layer: 0.4 })).toBe(true); expect(shareText(d, base)).toContain('Ender-3 V3 SE · PLA · 노즐 0.4mm'); });
 });

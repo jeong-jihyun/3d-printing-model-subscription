@@ -1,4 +1,4 @@
-import type { Data, MeshStat, Material, Model, Printer, Version } from './types';
+import type { Data, MeshStat, Material, Model, PrintLog, Printer, Setup, Version } from './types';
 
 export type StatusName = '출력 전' | '다시 출력' | '권리 확인' | '공개 가능' | '게시됨';
 export const TONE: Record<StatusName, string> = { '출력 전': '', '다시 출력': 'bad', '권리 확인': 'warn', '공개 가능': 'ok', '게시됨': 'pri' };
@@ -51,3 +51,31 @@ export const today = () => { const d = new Date(); return `${d.getFullYear()}-${
 export const md = (s: string) => s.slice(5).replace('-', '/');
 export const hm = (t: number) => `${t >= 60 ? Math.floor(t / 60) + '시간 ' : ''}${t % 60 ? (t % 60) + '분' : ''}`.trim() || '0분';
 export const mb = (n: number) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + 'KB' : (n / 1048576).toFixed(1) + 'MB');
+
+export const matOf = (d: Data, id: string) => d.mats.find(m => m.id === id) ?? d.mats[0];
+export const printerName = (d: Data, l: Pick<PrintLog, 'printer' | 'printerName'>) => d.printers.find(p => p.id === l.printer)?.name ?? l.printerName ?? '지운 프린터';
+/** 저장해 둔 설정에서 없어진 프린터·재료를 지금 있는 것으로 바꾼다 */
+export const usable = (d: Data, s: Setup): Setup => ({ ...s, printer: d.printers.some(p => p.id === s.printer) ? s.printer : d.printers[0].id, mat: matOf(d, s.mat).id });
+export const setupText = (s: Setup) => `노즐 ${s.nozzle} · 층 ${s.layer}mm · 채움 ${s.infill}% · 서포트 ${s.support ? '있음' : '없음'}`;
+export const cost = (d: Data, mat: string, g: number) => (g * (d.mats.find(m => m.id === mat)?.won ?? 0)) / 1000;
+/** 층이 노즐 지름의 80%를 넘으면 층끼리 잘 붙지 않는다 */
+export const tooThick = (s: Setup) => s.layer > s.nozzle * 0.8 + 1e-9;
+/** 날짜가 최근인 것부터. 같은 날이면 나중에 적은 것이 먼저 */
+export const addLog = (logs: PrintLog[], l: PrintLog) => [l, ...logs.filter(x => x.id !== l.id)].sort((a, b) => b.date.localeCompare(a.date));
+
+export function printStats(logs: PrintLog[]) {
+  const ok = logs.filter(l => l.ok).length;
+  return { n: logs.length, ok, mins: logs.reduce((s, l) => s + l.mins, 0), rate: logs.length ? Math.round((ok / logs.length) * 100) : null };
+}
+export function failReasons(logs: PrintLog[]): [string, number][] {
+  const c = new Map<string, number>(); logs.forEach(l => { if (!l.ok) c.set(l.why ?? '기타', (c.get(l.why ?? '기타') ?? 0) + 1); });
+  return [...c].sort((a, b) => b[1] - a[1]);
+}
+/** 성공한 조합 모음. 모델·버전·프린터·재료·설정이 모두 같을 때만 한 묶음이다 */
+export function passes(logs: PrintLog[]): { l: PrintLog; n: number }[] {
+  const g = new Map<string, { l: PrintLog; n: number }>();
+  for (const l of logs) if (l.ok) { const k = JSON.stringify([l.model, l.v, l.printer, l.mat, l.nozzle, l.layer, l.infill, l.support]), x = g.get(k); if (x) x.n++; else g.set(k, { l, n: 1 }); }
+  return [...g.values()];
+}
+export const shareText = (d: Data, l: PrintLog) =>
+  `권장 출력 설정\n${printerName(d, l)} · ${l.mat} · 노즐 ${l.nozzle}mm\n층 높이 ${l.layer}mm · 채움 ${l.infill}% · 서포트 ${l.support ? '있음' : '없음'}\n${l.date} 시험 출력 성공`;

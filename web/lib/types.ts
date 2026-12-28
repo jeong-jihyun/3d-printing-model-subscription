@@ -29,12 +29,14 @@ export interface Model {
   id: string; name: string; cat: string; fav: boolean; versions: Version[]; rights: Rights;
   listings: { site: string; same: boolean }[]; updated: number; example?: boolean;
 }
-export interface PrintLog {
-  id: string; model: string; v: string; printer: string; mat: string; nozzle: number; layer: number; infill: number;
-  support: boolean; grams: number; mins: number; ok: boolean; why?: string; memo?: string; date: string;
+/** 출력 설정 한 벌. 성공은 이 조합에만 해당한다 */
+export interface Setup { printer: string; mat: string; nozzle: number; layer: number; infill: number; support: boolean }
+export interface PrintLog extends Setup {
+  id: string; model: string; v: string; printerName?: string; // 프린터를 지워도 기록에 이름이 남도록
+  grams: number; mins: number; ok: boolean; why?: string; memo?: string; date: string;
 }
 export interface Printer { id: string; name: string; bed: [number, number, number] }
 export interface Material { id: string; density: number; won: number }
 export interface Data {
-  ver: 1; models: Model[]; logs: PrintLog[]; printers: Printer[]; mats: Material[]; examples: boolean;
+  ver: 1; models: Model[]; logs: PrintLog[]; printers: Printer[]; mats: Material[]; setup: Setup; examples: boolean;
 }

@@ -1,1 +1,1 @@
-{ "base": "http://localhost:3000", "pages": ["/", "/models", "/models/filter", "/models/new", "/models/ex-vase", "/prints", "/membership", "/my"], "sizes": [[390, 844], [884, 1104], [1440, 900]], "outDir": "layout-check" }
+{ "base": "http://localhost:3000", "pages": ["/", "/models", "/models/filter", "/models/new", "/models/ex-vase", "/prints", "/prints/setup", "/prints/log", "/membership", "/my"], "sizes": [[390, 844], [884, 1104], [1440, 900]], "outDir": "layout-check" }

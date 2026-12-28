@@ -28,7 +28,7 @@ export function HeroCard({ m }: { m: Model }) {
       {has && !calm && !bad && <button className="pz" onClick={() => { sc.current?.play(!play); setPlay(!play); }} aria-label={play ? '움직임 멈추기' : '다시 움직이기'}><Icon n={play ? 'pause' : 'play'} /></button>}
       <div className="tx0">
         {l && <span className="why">{l.v} 실패 · {l.why}</span>}
-        <h1>{m.name} {v.v},<br />{l ? '다시 뽑아 볼 차례예요' : '처음 뽑아 볼까요?'}</h1><p>{l?.v === v.v ? l.memo : v.note}</p><Link className="btn r" href={`/models/${m.id}`}>모델 보기 <Icon n="next" /></Link>
+        <h1>{m.name} {v.v},<br />{l ? '다시 뽑아 볼 차례예요' : '처음 뽑아 볼까요?'}</h1><p>{l?.v === v.v ? l.memo : v.note}</p><Link className="btn r" href={`/prints/setup?m=${m.id}`}>출력 설정하기 <Icon n="next" /></Link>
       </div>
     </section>
   );
