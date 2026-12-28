@@ -59,5 +59,5 @@ export function licenseText(m: Model): string {
 /** 판매 사이트에 붙여 넣을 글: 크기, 시험 출력에 성공한 설정, 이용 조건 */
 export function sellText(d: Data, m: Model): string {
   const v = cur(m), ok = logsOf(d, m, v.v).find(l => l.ok);
-  return [m.name, v.stat && `크기 ${v.stat.size.map(n => +n.toFixed(1)).join(' × ')}mm`, ok && shareText(d, ok), licenseText(m), m.ai && 'AI 도구를 사용해 만든 모델입니다.'].filter(Boolean).join('\n\n');
+  return [m.name, m.use, v.stat && `크기 ${v.stat.size.map(n => +n.toFixed(1)).join(' × ')}mm`, ok && shareText(d, ok), m.care && `주의사항\n${m.care}`, licenseText(m), m.ai && 'AI 도구를 사용해 만든 모델입니다.'].filter(Boolean).join('\n\n');
 }

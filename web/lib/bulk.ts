@@ -22,7 +22,7 @@ export function entryOf(file: string): Entry {
   return { key: m ? m[1] : stem, ver: m ? +m[2] : 1, part: m?.[3] ?? '', ext: name.slice(dot + 1).toLowerCase(), name };
 }
 const RANK = ['3mf', 'stl', 'obj'];
-export interface Plan<F> { src: string; name: string; cat: string; origin: Origin; ai: boolean; model?: Model; versions: { file: F; ext: string; note: string; size?: number[] }[]; have: number }
+export interface Plan<F> { src: string; name: string; cat: string; origin: Origin; ai: boolean; use: string; care: string; model?: Model; same: { v: string; file: F }[]; versions: { file: F; ext: string; note: string; size?: number[] }[]; have: number }
 /** 파일과 목록을 모델 단위로 묶는다. 같은 버전에 여러 형식이 있으면 부품이 다 든 3MF를 고른다 */
 export function plan<F extends { name: string }>(files: F[], rows: Record<string, string>[], models: Model[]): Plan<F>[] {
   const g = new Map<string, Map<number, { e: Entry; file: F }[]>>();
@@ -32,7 +32,8 @@ export function plan<F extends { name: string }>(files: F[], rows: Record<string
     const mine = rows.filter(r => r['폴더'] === key || (r['번호'] && /^\d+_/.test(key) && +r['번호'] === parseInt(key, 10))), of = (v: number) => mine.find(r => parseInt((r['버전'] ?? '').replace(/\D/g, ''), 10) === v), r = of(list[list.length - 1].ver) ?? mine[0] ?? {};
     const base = r['모델명'] || key.replace(/^\d+_/, '').replace(/[_-]+/g, ' ').trim() || key, model = models.find(m => m.src === src), old = new Set(model?.versions.map(v => v.file?.name)), fresh = list.filter(x => !old.has(x.e.name));
     out.push({
-      src, name: (part ? `${base} ${part}` : base).slice(0, 60), cat: (CATS as readonly string[]).includes(r['분류']) ? r['분류'] : '기타', origin: ORIGINS.find(o => o === r['만든방법']) ?? '직접 제작', ai: r['AI사용'] === '예', model, have: list.length - fresh.length,
+      src, name: (part ? `${base} ${part}` : base).slice(0, 60), cat: (CATS as readonly string[]).includes(r['분류']) ? r['분류'] : '기타', origin: ORIGINS.find(o => o === r['만든방법']) ?? '직접 제작', ai: r['AI사용'] === '예', model, have: list.length - fresh.length, use: (r['쓰임'] ?? '').slice(0, 200), care: (r['주의사항'] ?? '').slice(0, 500),
+      same: list.flatMap(x => { const v = model?.versions.find(y => y.file?.name === x.e.name); return v ? [{ v: v.v, file: x.file }] : []; }),
       versions: fresh.map(x => { const q = of(x.ver), size = q && !part ? ['가로', '세로', '높이'].map(k => parseFloat(q[k])) : undefined; return { file: x.file, ext: x.e.ext, note: q?.['버전설명'] || (x.ver === 1 ? '첫 버전' : `${x.ver}번째 버전`), size: size?.every(n => n > 0) ? size : undefined }; }),
     });
   };

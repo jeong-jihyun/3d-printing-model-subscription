@@ -34,6 +34,8 @@ export async function putSynced(set: Docs, drop: string[]) {
   if (!drop.length && !Object.keys(set).length) return;
   change(d => apply(d, set, drop), true); await queue; await Promise.all(drop.filter(k => k.startsWith('m:')).map(k => dropFiles(k.slice(2)).catch(() => {})));
 }
+/** 백업에서 되살린 자료를 넣는다 */
+export const putBack = (set: Docs) => change(d => apply(d, set, []));
 /** 이 기기의 내 자료를 비운다(예시는 처음 상태로) */
 export async function resetData() { const ids = s.data.models.map(m => m.id); change(() => ({ ...empty(), ...examples(), examples: true }), true); await queue; await Promise.all(ids.map(id => dropFiles(id).catch(() => {}))); }
 /** 다른 기기에서 넣은 버전의 3D 파일을 이 기기에도 넣는다 */
@@ -62,7 +64,7 @@ export async function addVersion(m: Model, note: string, p: Picked | null) {
   const v = nextVersionName(m); await store(m.id, v, p);
   edit(m.id, x => ({ ...x, versions: [...x.versions, version(v, note, p)] })); return v;
 }
-export interface BulkItem { src: string; name: string; cat: string; origin: Origin; ai: boolean; model?: string; versions: { note: string; picked: Picked }[] }
+export interface BulkItem { src: string; name: string; cat: string; origin: Origin; ai: boolean; use?: string; care?: string; model?: string; versions: { note: string; picked: Picked }[] }
 /** 여러 모델을 한 번에 넣는다. 도중에 저장 공간이 모자라면 이번에 넣은 파일을 모두 되돌린다 */
 export async function addMany(items: BulkItem[], step: (n: number) => void) {
   const keys: string[] = [], made: Model[] = [], more = new Map<string, Version[]>(); let n = 0;
@@ -70,13 +72,13 @@ export async function addMany(items: BulkItem[], step: (n: number) => void) {
     for (const it of items) {
       const old = s.data.models.find(m => m.id === it.model), id = old?.id ?? crypto.randomUUID(); let at = old ? parseInt(nextVersionName(old).slice(1), 10) : 1; const vs: Version[] = [];
       for (const x of it.versions) { const v = `v${at++}`; await store(id, v, x.picked); keys.push(fileKey(id, v)); vs.push(version(v, x.note, x.picked)); }
-      if (old) more.set(id, vs); else made.push({ id, name: it.name, cat: it.cat, fav: false, updated: Date.now() - n, listings: [], versions: vs, src: it.src, ai: it.ai || undefined, rights: { origin: it.origin, source: '', perms: ['허용', '미확인', '미확인', '미확인'] } });
+      if (old) more.set(id, vs); else made.push({ id, name: it.name, cat: it.cat, fav: false, updated: Date.now() - n, listings: [], versions: vs, src: it.src, ai: it.ai || undefined, use: it.use || undefined, care: it.care || undefined, rights: { origin: it.origin, source: '', perms: ['허용', '미확인', '미확인', '미확인'] } });
       step(++n);
     }
   } catch (e) { await Promise.all(keys.map(k => dropFile(k).catch(() => {}))); throw e; }
   change(d => ({ ...d, models: [...made, ...d.models.map(m => (more.has(m.id) ? { ...m, versions: [...m.versions, ...more.get(m.id)!], updated: Date.now() } : m))] }));
 }
-export const renameModel = (id: string, o: Pick<Model, 'name' | 'cat'>) => edit(id, m => ({ ...m, ...o }));
+export const renameModel = (id: string, o: Pick<Model, 'name' | 'cat' | 'use' | 'care'>) => edit(id, m => ({ ...m, ...o }));
 export const setRights = (id: string, rights: Rights) => edit(id, m => ({ ...m, rights }));
 /** 직접 만든 여러 모델에 같은 조건을 넣는다 */
 export const setPerms = (ids: string[], perms: Perm[]) => change(d => ({ ...d, models: d.models.map(m => (ids.includes(m.id) ? { ...m, rights: { ...m.rights, perms: [...perms] }, updated: Date.now() } : m)) }));

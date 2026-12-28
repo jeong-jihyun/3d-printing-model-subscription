@@ -6,6 +6,7 @@ import { parse3MF, parseFile, parseOBJ, parseSTL } from '../lib/mesh/parse';
 import { sampleSoup } from '../lib/mesh/shapes';
 import { NO_FILTER, addLog, cost, failReasons, find, fitsBed, grams, nextModel, nextVersionName, passes, printStats, printerName, shareText, statusOf, tooThick, usable } from '../lib/rules';
 import { cleanUrl, listingIssues, listingNote, rightsIssues, sellText } from '../lib/rights';
+import { pack, unpack } from '../lib/backup';
 import { apply, plan as syncPlan, print, toDocs, type Base, type Doc, type Remote } from '../lib/sync';
 import { calendar, cannotJoin, dropState, nextMonthDate, postpone } from '../lib/drops';
 import { curOf, day, fresh, guess, money, month, orderOf, read, table, tops } from '../lib/sales';
@@ -101,13 +102,21 @@ describe('판매 집계', () => {
   test('돈 단위', () => expect(['Amount (USD)', '€ 3', '₩100', 'CA$'].map(curOf)).toEqual(['$', '€', '원', null]));
 });
 
+describe('백업', () => {
+  const id = '00000000-0000-4000-8000-00000000000a', m = (o: object): Model => ({ ...examples().models[3], id, name: '내 것', example: undefined, updated: 5, ...o }), d = { ...empty(), ...examples() };
+  test('받았다가 넣으면 그대로, 예시는 빠진다', () => { const a = { ...d, models: [m({}), ...d.models], drops: [{ id, kind: 'drop' as const, date: '2027-01-01', title: '', models: [id] }] }, r = unpack(d, pack(a, ''))!; expect([r.models, r.others]).toEqual([1, 1]); const b = apply(d, r.set, []); expect(b.models.length).toBe(7); expect(b.drops.length).toBe(2); expect(b.logs.length).toBe(8); });
+  test('더 나중에 고친 것과 지금 있는 것을 지킨다', () => { const now = { ...d, models: [m({ name: '새 이름', updated: 9 })], printers: [{ ...PRINTERS[0], name: '내 프린터' }] }, r = unpack(now, pack({ ...d, models: [m({})] }, ''))!, b = apply(now, r.set, []); expect(b.models[0].name).toBe('새 이름'); expect(b.printers.map(p => p.name)).toEqual(['내 프린터']); const c = unpack(d, pack(now, ''))!; expect(apply(d, c.set, []).printers[0].name).toBe('내 프린터'); });
+  test('다른 파일과 망가진 칸은 넣지 않는다', () => { expect(unpack(d, 'x')).toBeNull(); expect(unpack(d, '{"a":1}')).toBeNull(); expect(unpack(d, JSON.stringify({ app: 'layer-works-backup', docs: { ['m:' + id]: { id }, __proto__x: {}, ['l:' + id]: null } }))).toEqual({ set: {}, models: 0, others: 0 }); });
+});
+
 describe('한꺼번에 등록', () => {
   const f = (...n: string[]) => n.map(name => ({ name })), rows = parseCsv('\uFEFF번호,폴더,모델명,분류,만든방법,버전,버전설명,가로,세로,높이,AI사용\r\n01,01_clip,"클립, 5칸",생활용품,직접 제작,v1,"첫 ""버전""",80,22,18,예\r\n02,02_pot,화분,없는분류,,v1,,,,,\r\n');
   test('CSV 따옴표와 쉼표', () => { expect(rows.length).toBe(2); expect(rows[0]['모델명']).toBe('클립, 5칸'); expect(rows[0]['버전설명']).toBe('첫 "버전"'); });
   test('파일 이름 풀기', () => { expect(entryOf('a/01_cable-clip_v2_a-body.STL')).toMatchObject({ key: '01_cable-clip', ver: 2, part: 'a-body', ext: 'stl' }); expect(entryOf('그냥.stl')).toMatchObject({ key: '그냥', ver: 1, part: '' }); });
   test('같은 버전은 3MF 하나만, 버전은 순서대로', () => { const p = plan(f('01_clip_v2.stl', '01_clip_v1.stl', '01_clip_v1.3mf', '01_clip_v1.png', '02_pot_v1_a.stl', '02_pot_v1_b.stl', '02_pot_v1.3mf'), rows, []); expect(p.map(x => [x.name, x.versions.map(v => v.file.name)])).toEqual([['클립, 5칸', ['01_clip_v1.3mf', '01_clip_v2.stl']], ['화분', ['02_pot_v1.3mf']]]); expect(p[0]).toMatchObject({ cat: '생활용품', ai: true }); expect(p[1].cat).toBe('기타'); expect(p[0].versions[0].size).toEqual([80, 22, 18]); });
   test('3MF가 없으면 부품마다 따로', () => expect(plan(f('02_pot_v1_a.stl', '02_pot_v1_b.stl'), rows, []).map(x => x.name)).toEqual(['화분 a', '화분 b']));
-  test('이미 있는 버전은 빼고 새 버전만', () => { const m = { ...examples().models[0], src: '01_clip', versions: [{ v: 'v1', date: '', note: '', file: { name: '01_clip_v1.stl', bytes: 1, ext: 'stl', unit: 'mm' as const } }] }, p = plan(f('01_clip_v1.stl', '01_clip_v2.stl'), rows, [m])[0]; expect(p.have).toBe(1); expect(p.versions.map(v => v.file.name)).toEqual(['01_clip_v2.stl']); expect(p.model).toBe(m); });
+  test('이미 있는 버전은 빼고 새 버전만', () => { const m = { ...examples().models[0], src: '01_clip', versions: [{ v: 'v1', date: '', note: '', file: { name: '01_clip_v1.stl', bytes: 1, ext: 'stl', unit: 'mm' as const } }] }, p = plan(f('01_clip_v1.stl', '01_clip_v2.stl'), rows, [m])[0]; expect(p.have).toBe(1); expect(p.versions.map(v => v.file.name)).toEqual(['01_clip_v2.stl']); expect(p.model).toBe(m); expect(p.same.map(x => [x.v, x.file.name])).toEqual([['v1', '01_clip_v1.stl']]); });
+  test('쓰임과 주의사항도 가져온다', () => { const p = plan(f('09_a_v1.stl'), parseCsv('번호,폴더,모델명,쓰임,주의사항\n09,09_a,가,나,다\n'), [])[0]; expect([p.use, p.care]).toEqual(['나', '다']); });
   test('목록과 크기 비교', () => { expect(sizeOff([80, 22, 18], [80.3, 22, 18])).toBe(false); expect(sizeOff([80, 22, 18], [81, 22, 18])).toBe(true); expect(sizeOff(undefined, [1, 1, 1])).toBe(false); });
 });
 
