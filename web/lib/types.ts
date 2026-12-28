@@ -28,6 +28,8 @@ export interface Rights { origin: Origin; source: string; perms: Perm[] }
 export interface Model {
   id: string; name: string; cat: string; fav: boolean; versions: Version[]; rights: Rights;
   listings: { site: string; same: boolean }[]; updated: number; example?: boolean;
+  src?: string; // 한꺼번에 등록할 때의 묶음 이름. 같은 묶음의 새 버전을 찾아 붙인다
+  ai?: boolean; // AI로 만든 모델. 판매 사이트에 표시해야 하는 곳이 있다
 }
 /** 출력 설정 한 벌. 성공은 이 조합에만 해당한다 */
 export interface Setup { printer: string; mat: string; nozzle: number; layer: number; infill: number; support: boolean }

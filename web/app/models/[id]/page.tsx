@@ -49,7 +49,7 @@ export default function Detail() {
           {s && md0 === '비교' && pv?.stat && <Compare a={pv.v} b={v.v} x={pv.stat} y={s} g={q => grams(q, d.mats[0])} />}
         </div>
         <div className="stack side">
-          <div className="row" style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}><h1 style={{ marginBottom: 9 }}>{m.name} {v.v}</h1><div className="wrap"><Status s={statusOf(d, m)} /><Badge t={m.cat} />{m.example && <Badge t="예시" />}</div></div><button className="ic" onClick={() => setOpen('edit')} aria-label="모델 고치기"><Icon n="edit" /></button></div>
+          <div className="row" style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}><h1 style={{ marginBottom: 9 }}>{m.name} {v.v}</h1><div className="wrap"><Status s={statusOf(d, m)} /><Badge t={m.cat} />{m.example && <Badge t="예시" />}{m.ai && <Badge t="AI로 제작" />}</div></div><button className="ic" onClick={() => setOpen('edit')} aria-label="모델 고치기"><Icon n="edit" /></button></div>
           <ol className="flow">{steps.map(([n, y], i) => <li key={n} className={y ? 'y' : i === stop ? 'n' : ''}>{n}</li>)}</ol>
           <Seg<Tab> label="모델 내용" items={[['정보', '정보'], ['출력', `출력 ${L.length}`], ['권리', '권리·게시']]} value={tab} onPick={setTab} />
           {tab === '정보' && <>

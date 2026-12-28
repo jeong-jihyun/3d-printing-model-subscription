@@ -47,6 +47,20 @@ export async function addVersion(m: Model, note: string, p: Picked | null) {
   const v = nextVersionName(m); await store(m.id, v, p);
   edit(m.id, x => ({ ...x, versions: [...x.versions, version(v, note, p)] })); return v;
 }
+export interface BulkItem { src: string; name: string; cat: string; origin: Origin; ai: boolean; model?: string; versions: { note: string; picked: Picked }[] }
+/** 여러 모델을 한 번에 넣는다. 도중에 저장 공간이 모자라면 이번에 넣은 파일을 모두 되돌린다 */
+export async function addMany(items: BulkItem[], step: (n: number) => void) {
+  const keys: string[] = [], made: Model[] = [], more = new Map<string, Version[]>(); let n = 0;
+  try {
+    for (const it of items) {
+      const old = s.data.models.find(m => m.id === it.model), id = old?.id ?? crypto.randomUUID(); let at = old ? parseInt(nextVersionName(old).slice(1), 10) : 1; const vs: Version[] = [];
+      for (const x of it.versions) { const v = `v${at++}`; await store(id, v, x.picked); keys.push(fileKey(id, v)); vs.push(version(v, x.note, x.picked)); }
+      if (old) more.set(id, vs); else made.push({ id, name: it.name, cat: it.cat, fav: false, updated: Date.now() - n, listings: [], versions: vs, src: it.src, ai: it.ai || undefined, rights: { origin: it.origin, source: '', perms: ['허용', '미확인', '미확인', '미확인'] } });
+      step(++n);
+    }
+  } catch (e) { await Promise.all(keys.map(k => dropFile(k).catch(() => {}))); throw e; }
+  change(d => ({ ...d, models: [...made, ...d.models.map(m => (more.has(m.id) ? { ...m, versions: [...m.versions, ...more.get(m.id)!], updated: Date.now() } : m))] }));
+}
 export const renameModel = (id: string, o: Pick<Model, 'name' | 'cat'>) => edit(id, m => ({ ...m, ...o }));
 export const toggleFav = (id: string) => change(d => ({ ...d, models: d.models.map(m => (m.id === id ? { ...m, fav: !m.fav } : m)) }));
 export async function removeModel(id: string) {

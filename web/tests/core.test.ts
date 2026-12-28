@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, test } from 'vitest';
+import { entryOf, parseCsv, plan, sizeOff } from '../lib/bulk';
 import { PATH_A, build, outline } from '../lib/mesh/build';
 import { parse3MF, parseFile, parseOBJ, parseSTL } from '../lib/mesh/parse';
 import { sampleSoup } from '../lib/mesh/shapes';
@@ -56,4 +57,14 @@ describe('출력 기록', () => {
   test('성공을 적으면 상태가 바뀐다', () => { const vase = d.models[0]; expect(statusOf({ ...d, logs: addLog(L, { ...base, id: 'n', model: vase.id, v: 'v3', date: '2026-12-28' }) }, vase)).toBe('공개 가능'); });
   test('지운 프린터: 기록은 이름을 지키고 설정은 있는 것으로 바꾼다', () => { const e = { ...d, printers: [{ ...PRINTERS[0], id: 'z', name: '새것' }] }; expect(printerName(e, { printer: 'e3', printerName: '옛것' })).toBe('옛것'); expect(usable(e, SETUP).printer).toBe('z'); });
   test('재료비, 두꺼운 층, 설명글', () => { expect(cost(d, 'PLA', 50)).toBe(1000); expect(tooThick({ ...SETUP, layer: 0.32 })).toBe(false); expect(tooThick({ ...SETUP, layer: 0.4 })).toBe(true); expect(shareText(d, base)).toContain('Ender-3 V3 SE · PLA · 노즐 0.4mm'); });
+});
+
+describe('한꺼번에 등록', () => {
+  const f = (...n: string[]) => n.map(name => ({ name })), rows = parseCsv('\uFEFF번호,폴더,모델명,분류,만든방법,버전,버전설명,가로,세로,높이,AI사용\r\n01,01_clip,"클립, 5칸",생활용품,직접 제작,v1,"첫 ""버전""",80,22,18,예\r\n02,02_pot,화분,없는분류,,v1,,,,,\r\n');
+  test('CSV 따옴표와 쉼표', () => { expect(rows.length).toBe(2); expect(rows[0]['모델명']).toBe('클립, 5칸'); expect(rows[0]['버전설명']).toBe('첫 "버전"'); });
+  test('파일 이름 풀기', () => { expect(entryOf('a/01_cable-clip_v2_a-body.STL')).toMatchObject({ key: '01_cable-clip', ver: 2, part: 'a-body', ext: 'stl' }); expect(entryOf('그냥.stl')).toMatchObject({ key: '그냥', ver: 1, part: '' }); });
+  test('같은 버전은 3MF 하나만, 버전은 순서대로', () => { const p = plan(f('01_clip_v2.stl', '01_clip_v1.stl', '01_clip_v1.3mf', '01_clip_v1.png', '02_pot_v1_a.stl', '02_pot_v1_b.stl', '02_pot_v1.3mf'), rows, []); expect(p.map(x => [x.name, x.versions.map(v => v.file.name)])).toEqual([['클립, 5칸', ['01_clip_v1.3mf', '01_clip_v2.stl']], ['화분', ['02_pot_v1.3mf']]]); expect(p[0]).toMatchObject({ cat: '생활용품', ai: true }); expect(p[1].cat).toBe('기타'); expect(p[0].versions[0].size).toEqual([80, 22, 18]); });
+  test('3MF가 없으면 부품마다 따로', () => expect(plan(f('02_pot_v1_a.stl', '02_pot_v1_b.stl'), rows, []).map(x => x.name)).toEqual(['화분 a', '화분 b']));
+  test('이미 있는 버전은 빼고 새 버전만', () => { const m = { ...examples().models[0], src: '01_clip', versions: [{ v: 'v1', date: '', note: '', file: { name: '01_clip_v1.stl', bytes: 1, ext: 'stl', unit: 'mm' as const } }] }, p = plan(f('01_clip_v1.stl', '01_clip_v2.stl'), rows, [m])[0]; expect(p.have).toBe(1); expect(p.versions.map(v => v.file.name)).toEqual(['01_clip_v2.stl']); expect(p.model).toBe(m); });
+  test('목록과 크기 비교', () => { expect(sizeOff([80, 22, 18], [80.3, 22, 18])).toBe(false); expect(sizeOff([80, 22, 18], [81, 22, 18])).toBe(true); expect(sizeOff(undefined, [1, 1, 1])).toBe(false); });
 });
