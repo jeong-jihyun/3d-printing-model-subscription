@@ -62,7 +62,7 @@ function Consent() {
     <section className="card stack">
       <h2>{me?.name}님, 자료를 저장할까요?</h2>
       <label className="row agree"><input type="checkbox" className="ck" checked={age} onChange={e => setAge(e.target.checked)} /><span>만 14세 이상이에요</span></label>
-      <label className="row agree"><input type="checkbox" className="ck" checked={ok} onChange={e => setOk(e.target.checked)} /><span>이메일과 이름, 모델 정보와 미리보기 그림, 출력 기록, 프린터 설정을 지울 때까지 저장하는 데 동의해요</span></label>
+      <label className="row agree"><input type="checkbox" className="ck" checked={ok} onChange={e => setOk(e.target.checked)} /><span>이메일과 이름, 모델 정보와 미리보기 그림, 출력 기록, 권리·게시·공개 일정과 판매 집계, 프린터 설정을 지울 때까지 저장하는 데 동의해요</span></label>
       {err && <p className="err-t" role="alert">{err}</p>}
       <button className="btn p" disabled={!age || !ok || busy} onClick={async () => { setBusy(true); setErr(''); if (!(await agree())) setErr('저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); setBusy(false); }}>{busy ? '저장하고 있어요' : '동의하고 시작하기'}</button>
       <button className="btn" disabled={busy} onClick={() => void signOut(false)}>동의하지 않고 로그아웃</button>

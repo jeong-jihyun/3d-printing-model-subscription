@@ -4,8 +4,9 @@ import { dropFile, dropFiles, fileKey, loadData, putFile, saveData } from './db'
 import { forget } from './mesh/client';
 import { NO_FILTER, addLog, nextVersionName, today, type Filter } from './rules';
 import { empty, examples } from './seed';
+import { postpone } from './drops';
 import { apply, type Docs } from './sync';
-import type { Data, MeshStat, Listing, Model, Origin, Perm, PrintLog, Rights, Setup, Unit, Version } from './types';
+import type { Data, Drop, MeshStat, Listing, Model, Origin, Perm, PrintLog, Rights, Sales, Setup, Unit, Version } from './types';
 
 interface State { data: Data; ready: boolean; broken: boolean; filter: Filter; toast: { n: number; text: string } }
 let s: State = { data: empty(), ready: false, broken: false, filter: NO_FILTER, toast: { n: 0, text: '' } };
@@ -84,7 +85,7 @@ export const saveListing = (id: string, l: Listing, was?: string) => edit(id, m 
 export const removeListing = (id: string, site: string) => edit(id, m => ({ ...m, listings: m.listings.filter(l => l.site !== site) }));
 export const toggleFav = (id: string) => change(d => ({ ...d, models: d.models.map(m => (m.id === id ? { ...m, fav: !m.fav } : m)) }));
 export async function removeModel(id: string) {
-  change(d => ({ ...d, models: d.models.filter(m => m.id !== id), logs: d.logs.filter(l => l.model !== id) })); await dropFiles(id).catch(() => {});
+  change(d => ({ ...d, models: d.models.filter(m => m.id !== id), logs: d.logs.filter(l => l.model !== id), drops: d.drops.map(x => (x.models.includes(id) ? { ...x, models: x.models.filter(m => m !== id) } : x)) })); await dropFiles(id).catch(() => {});
 }
 export async function removeLastVersion(m: Model) {
   const v = m.versions.at(-1)!.v; if (m.versions.length < 2) return;
@@ -97,15 +98,22 @@ export function saveLog(o: Omit<PrintLog, 'id' | 'printerName'> & { id?: string 
 }
 export const removeLog = (id: string) => change(d => ({ ...d, logs: d.logs.filter(l => l.id !== id) }));
 /** 다음 화면에 한 번만 넘기는 값 */
-export const pass: { tab?: '정보' | '출력' | '권리'; fix?: string; prints?: string } = {};
+export const pass: { tab?: '정보' | '출력' | '권리'; fix?: string; prints?: string; member?: '일정' | '판매' } = {};
+export const saveDrop = (x: Drop) => change(d => ({ ...d, drops: d.drops.some(y => y.id === x.id) ? d.drops.map(y => (y.id === x.id ? x : y)) : [...d.drops, x] }));
+export const removeDrop = (id: string) => change(d => ({ ...d, drops: d.drops.filter(x => x.id !== id) }));
+export const pushBack = (id: string, models: string[]) => { const n = crypto.randomUUID(); change(d => ({ ...d, drops: postpone(d.drops, id, models, id.startsWith('ex-') ? 'ex-' + n : n) })); };
+/** 서버 한 칸(1MB)에 들어가도록 큰 파일은 나눠 담는다 */
+export function addSales(o: Omit<Sales, 'id' | 'kind' | 'at'>) { const out: Sales[] = []; for (let i = 0; i < o.rows.length; i += 2500) out.push({ ...o, id: crypto.randomUUID(), kind: 'sales', at: today(), rows: o.rows.slice(i, i + 2500) }); change(d => ({ ...d, sales: [...d.sales, ...out] })); }
+export const removeSales = (id: string) => change(d => ({ ...d, sales: d.sales.filter(x => x.id !== id) }));
+export const setRates = (rates: Data['rates']) => change(d => ({ ...d, rates }));
 export const setPrinters = (printers: Data['printers']) => change(d => ({ ...d, printers }));
 export const setMats = (mats: Data['mats']) => change(d => ({ ...d, mats }));
 export function removeExamples() {
   const ids = s.data.models.filter(m => m.example).map(m => m.id);
-  change(d => ({ ...d, examples: false, models: d.models.filter(m => !m.example), logs: d.logs.filter(l => !ids.includes(l.model)) }));
+  change(d => ({ ...d, examples: false, models: d.models.filter(m => !m.example), logs: d.logs.filter(l => !ids.includes(l.model)), drops: d.drops.filter(x => !x.id.startsWith('ex-')).map(x => ({ ...x, models: x.models.filter(m => !ids.includes(m)) })) }));
   ids.forEach(id => void dropFiles(id).catch(() => {}));
 }
 export const restoreExamples = () => change(d => {
   const e = examples(), rest = d.models.filter(m => !m.example);
-  return { ...d, examples: true, models: [...rest, ...e.models], logs: [...d.logs.filter(l => !l.id.startsWith('ex-')), ...e.logs] };
+  return { ...d, examples: true, models: [...rest, ...e.models], logs: [...d.logs.filter(l => !l.id.startsWith('ex-')), ...e.logs], drops: [...d.drops.filter(x => !x.id.startsWith('ex-')), ...e.drops] };
 });

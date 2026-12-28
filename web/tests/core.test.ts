@@ -7,8 +7,10 @@ import { sampleSoup } from '../lib/mesh/shapes';
 import { NO_FILTER, addLog, cost, failReasons, find, fitsBed, grams, nextModel, nextVersionName, passes, printStats, printerName, shareText, statusOf, tooThick, usable } from '../lib/rules';
 import { cleanUrl, listingIssues, listingNote, rightsIssues, sellText } from '../lib/rights';
 import { apply, plan as syncPlan, print, toDocs, type Base, type Doc, type Remote } from '../lib/sync';
+import { calendar, cannotJoin, dropState, nextMonthDate, postpone } from '../lib/drops';
+import { curOf, day, fresh, guess, money, month, orderOf, read, table, tops } from '../lib/sales';
 import { MATS, PRINTERS, SETUP, empty, examples } from '../lib/seed';
-import type { Data, MeshStat, Model } from '../lib/types';
+import type { Data, Drop, MeshStat, Model, Sales } from '../lib/types';
 
 // 20×30×40 상자 (z가 위)
 const V = [0, 20].flatMap(x => [0, 30].flatMap(y => [0, 40].map(z => [x, y, z])));
@@ -76,6 +78,29 @@ describe('권리와 게시', () => {
   test('게시할 글', () => { const t = sellText(d, { ...by('clip'), ai: true }); expect(t).toContain('권장 출력 설정'); expect(t).toContain('할 수 있어요: 개인 출력'); expect(t).toContain('AI 도구'); expect(t).not.toContain('할 수 없어요'); });
 });
 
+describe('월 공개', () => {
+  const d = { ...empty(), ...examples() }, x = (o: object): Drop => ({ id: 'a', kind: 'drop', date: '2027-01-20', title: '', models: ['ex-stand'], ...o });
+  test('상태', () => { expect(dropState(d, x({}), '2027-01-01')).toBe('공개 준비'); const v = x({ models: ['ex-stand', 'ex-vase'] }); expect(dropState(d, v, '2027-01-16')).toBe('준비 중'); expect(dropState(d, v, '2027-01-17')).toBe('확인 필요'); expect(dropState(d, x({ models: ['없음'] }), '2027-01-01')).toBe('모델 없음'); expect(dropState(d, x({ done: '2027-01-20' }))).toBe('게시 완료'); });
+  test('권리가 불명확하거나 비영리 원본이면 넣지 못한다', () => { const m = structuredClone(d.models[2]); expect(cannotJoin(m)).toContain('권리'); m.rights = { origin: '리믹스', source: 'x', lic: 'CC BY-NC', perms: ['허용', '금지', '허용', '허용'] }; expect(cannotJoin(m)).toContain('비영리'); m.rights.lic = 'CC BY'; expect(cannotJoin(m)).toBeNull(); });
+  test('다음 달로 넘기기', () => { expect(nextMonthDate('2027-01-31')).toBe('2027-02-28'); expect(nextMonthDate('2026-12-15')).toBe('2027-01-15'); const a = postpone([x({ models: ['1', '2'] })], 'a', ['2'], 'n'); expect(a.map(y => [y.date, y.models])).toEqual([['2027-01-20', ['1']], ['2027-02-20', ['2']]]); expect(a[0].log?.length).toBe(1); const b = postpone([x({ models: ['1', '2'] }), x({ id: 'b', date: '2027-02-05', models: ['2', '3'] })], 'a', ['1', '2'], 'n'); expect(b.length).toBe(2); expect(b[1].models).toEqual(['2', '3', '1']); });
+  test('달력', () => { const c = calendar('2027-01'); expect(c.indexOf(1)).toBe(5); expect(c.at(-1)).toBe(31); });
+});
+
+describe('판매 집계', () => {
+  const S = (o: Partial<Sales>): Sales => ({ id: 's', kind: 'sales', site: 'Cults3D', type: '모델 판매', cur: '€', name: '', at: '', rows: [], ...o });
+  test('금액 읽기', () => expect(['$1,234.50', '1.234,50 €', '(3.00)', '-2', '3,5', '12,000', '무료', '₩15,000', '0'].map(money)).toEqual([1234.5, 1234.5, -3, -2, 3.5, 12000, null, 15000, 0]));
+  test('날짜 읽기', () => { expect(['2026-12-28T23:10:00Z', '2026.1.5', '2026년 3월 4일', 'Dec 28, 2026 10:00 AM', '28 December 2026', '13/40/2026', 'x'].map(s => day(s))).toEqual(['2026-12-28', '2026-01-05', '2026-03-04', '2026-12-28', '2026-12-28', null, null]); expect(day('03/04/2026', '일/월')).toBe('2026-04-03'); expect(orderOf(['03/04/2026', '25/04/2026'])).toBe('일/월'); expect(orderOf(['03/25/2026'])).toBe('월/일'); expect(orderOf(['03/04/2026'])).toBeNull(); expect(orderOf(['2026-01-01'])).toBeUndefined(); });
+  test('칸 짐작: 구매자 이름과 세금은 고르지 않는다', () => { const h = ['Order ID', 'Order Date', 'Buyer name', 'Model title', 'Tax', 'Gross amount', 'Platform fee', 'Quantity'], g = guess(h); expect([g.order, g.date, g.title, g.gross, g.fee, g.qty, g.refund]).toEqual([0, 1, 3, 5, 6, 7, -1]); const k = guess(['판매일자', '상품명', '판매금액', '수수료', '구매자']); expect([k.date, k.title, k.gross, k.fee]).toEqual([0, 1, 2, 3]); });
+  test('정산액만 있는 표', () => expect(guess(['Date', 'Model', 'Net earnings']).gross).toBe(2));
+  test('환불만 있는 줄은 건수와 수수료 미입력에서 뺀다', () => { const d = { ...empty(), sales: [S({ rows: [{ d: '2026-12-01', t: 'A', g: 5, f: 1 }, { d: '2026-12-02', t: 'A', g: 0, r: 5 }] })] }; expect(month(d, '2026-12').list[0]).toMatchObject({ n: 1, noFee: 0, refund: 5 }); });
+  test('세미콜론과 따옴표', () => expect(table('a;b\r\n"x;1";"2,5"\r\n')).toEqual([['a', 'b'], ['x;1', '2,5']]));
+  test('앞에 안내 문구가 있어도 구분 기호를 찾는다', () => expect(table('My report, 2026\n\nDate;Item;Amount\n2026-01-01;A;"3,50"\n').at(-1)).toEqual(['2026-01-01', 'A', '3,50']));
+  test('줄 읽기: 음수는 환불, 없는 수수료는 비워 둔다', () => { const m = { date: 0, title: 1, gross: 2, fee: 3, refund: -1, qty: -1, order: -1 }, r = read([['2026-12-01', 'A', '5', '-1'], ['2026-12-02', 'A', '-5', ''], ['합계', '', '0', '']], m, '월/일', false); expect(r).toEqual({ rows: [{ d: '2026-12-01', t: 'A', g: 5, f: 1 }, { d: '2026-12-02', t: 'A', g: 0, r: 5 }], bad: 1 }); expect(read([['2026-12-01', 'A', '5', '']], m, '월/일', true).rows[0].f).toBe(0); });
+  test('같은 파일을 다시 넣어도 겹치지 않고, 같은 날 똑같은 판매는 살린다', () => { const a = { d: '2026-12-01', t: 'A', g: 5 }, b = { d: '2026-12-02', t: 'B', g: 3 }, old = [S({ rows: [a, a] })]; expect(fresh(old, 'Cults3D', '모델 판매', '€', [a, a])).toEqual([]); expect(fresh(old, 'Cults3D', '모델 판매', '€', [a, a, a, b])).toEqual([a, b]); expect(fresh(old, 'Printables', '모델 판매', '€', [a]).length).toBe(1); });
+  test('월 요약: 환율이 없으면 합치지 않는다', () => { const d = { ...empty(), ...examples(), sales: [S({ rows: [{ d: '2026-12-05', t: 'A', g: 10, f: 2 }, { d: '2026-12-06', t: 'A', g: 10 }, { d: '2026-11-06', t: 'B', g: 99 }] })] }, m = month(d, '2026-12'); expect(m.won).toBeNull(); expect(m.need).toEqual(['€']); expect(m.noFee).toBe(1); const w = month({ ...d, rates: { '€': 1600, date: '' } }, '2026-12'); expect(w.won).toBe(Math.round(18 * 1600 - w.mat)); expect(w.mat).toBeGreaterThan(0); expect(tops(d.sales, '2026-12')).toEqual([{ t: 'A', cur: '€', n: 2, gross: 20 }]); });
+  test('돈 단위', () => expect(['Amount (USD)', '€ 3', '₩100', 'CA$'].map(curOf)).toEqual(['$', '€', '원', null]));
+});
+
 describe('한꺼번에 등록', () => {
   const f = (...n: string[]) => n.map(name => ({ name })), rows = parseCsv('\uFEFF번호,폴더,모델명,분류,만든방법,버전,버전설명,가로,세로,높이,AI사용\r\n01,01_clip,"클립, 5칸",생활용품,직접 제작,v1,"첫 ""버전""",80,22,18,예\r\n02,02_pot,화분,없는분류,,v1,,,,,\r\n');
   test('CSV 따옴표와 쉼표', () => { expect(rows.length).toBe(2); expect(rows[0]['모델명']).toBe('클립, 5칸'); expect(rows[0]['버전설명']).toBe('첫 "버전"'); });
@@ -99,5 +124,6 @@ describe('기기끼리 맞추기', () => {
   test('양쪽에서 버전을 더하면 둘 다 남고 이름은 나중 것', () => { const { a, b } = two(), add = (x: Device, v: string, name: string, updated: number) => { x.d.models = x.d.models.map(m => (m.id === A ? { ...m, name, updated, versions: [...m.versions, { v, date: '', note: v }] } : m)); }; add(a, 'v2', '가', 5); add(b, 'v3', '나', 7); a.sync(); b.sync(); a.sync(); for (const x of [a, b]) { const m = x.d.models.find(y => y.id === A)!; expect(m.name).toBe('나'); expect(m.versions.map(v => v.v)).toEqual(['v1', 'v2', 'v3']); } expect(b.sync().push).toEqual([]); });
   test('새 기기를 이을 때 서버의 프린터 설정이 이긴다', () => { const { a, s } = two(); a.d.printers = [{ id: 'p', name: '내 것', bed: [1, 1, 1] }]; a.sync(); const c = new Device(s); c.d.models.unshift(model(B, '둘')); c.sync(); a.sync(); expect(c.d.printers.map(p => p.name)).toEqual(['내 것']); expect(names(a)).toEqual(['둘', '하나']); });
   test('서버가 비워졌으면 다시 올린다', () => { const { a, s } = two(); s.rows = {}; expect(a.sync().push.length).toBe(2); expect(names(a)).toEqual(['하나']); });
+  test('공개 일정과 판매, 환율도 오가고 지워진다', () => { const { a, b } = two(); a.d.drops.push({ id: B, kind: 'drop', date: '2027-01-01', title: '', models: [A] }); a.d.sales.push({ id: A, kind: 'sales', site: 'x', type: '멤버십', cur: '$', name: '', at: '', rows: [] }); a.d.rates = { $: 1400, date: '2026-12-28' }; a.sync(); b.sync(); expect(b.d.drops.map(x => x.id)).toContain(B); expect(b.d.sales.length).toBe(1); expect(b.d.rates?.$).toBe(1400); expect(b.d.logs.length).toBe(8); expect(b.sync().push).toEqual([]); b.d.drops = b.d.drops.filter(x => x.id !== B); b.d.sales = []; b.sync(); a.sync(); expect(a.d.sales).toEqual([]); expect(a.d.drops.map(x => x.id)).toEqual(['ex-d1']); });
   test('칸 순서가 달라도 같은 내용', () => { expect(print({ a: 1, b: [{ c: 1, d: undefined }] })).toBe(print({ b: [{ c: 1 }], a: 1 })); expect(print(null)).toBe(''); });
 });

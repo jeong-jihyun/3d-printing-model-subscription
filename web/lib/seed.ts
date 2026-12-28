@@ -6,7 +6,7 @@ export const MATS: Material[] = [{ id: 'PLA', density: 1.24, won: 20000 }, { id:
 export const SETUP: Setup = { printer: 'e3', mat: 'PLA', nozzle: 0.4, layer: 0.2, infill: 15, support: false };
 /** 필요할 때 골라 넣는 재료(밀도 g/cm³, 단가는 처음 값) */
 export const MORE_MATS: Material[] = [{ id: 'ABS', density: 1.04, won: 20000 }, { id: 'ASA', density: 1.07, won: 30000 }, { id: '나일론', density: 1.14, won: 50000 }, { id: 'PC', density: 1.2, won: 45000 }];
-export const empty = (): Data => ({ ver: 1, models: [], logs: [], printers: structuredClone(PRINTERS), mats: structuredClone(MATS), setup: { ...SETUP }, examples: false });
+export const empty = (): Data => ({ ver: 1, models: [], logs: [], drops: [], sales: [], printers: structuredClone(PRINTERS), mats: structuredClone(MATS), setup: { ...SETUP }, examples: false });
 
 const S = stats as unknown as Record<string, MeshStat>;
 const model = (id: string, name: string, cat: string, fav: boolean, vs: [string, string][], origin: Model['rights']['origin'], perms: string, listings: Model['listings'], n: number): Model => ({
@@ -17,8 +17,11 @@ const model = (id: string, name: string, cat: string, fav: boolean, vs: [string,
 const log = (i: number, m: string, v: string, printer: string, mat: string, infill: number, grams: number, mins: number, why: string, memo: string, date: string): PrintLog =>
   ({ id: 'ex-' + i, model: 'ex-' + m, v, printer, mat, nozzle: 0.4, layer: 0.2, infill, support: m === 'robot', grams, mins, ok: !why, why: why || undefined, memo, date });
 
-export function examples(): Pick<Data, 'models' | 'logs'> {
+/** 예시 공개일은 늘 며칠 뒤로 보이게 한다 */
+const soon = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+export function examples(): Pick<Data, 'models' | 'logs' | 'drops'> {
   return {
+    drops: [{ id: 'ex-d1', kind: 'drop', date: soon(9), title: '새해 첫 공개', models: ['ex-stand', 'ex-vase'] }],
     models: [
       model('vase', '모던 화병', '홈 데코', true, [['2026-12-02', '첫 버전'], ['2026-12-14', '목 부분을 넓힘'], ['2026-12-24', '벽 두께 1.2 → 1.8mm, 몸통을 넓힘']], '직접 제작', 'oxxo', [], 1),
       model('gear', '기어 모델', '부품', true, [['2026-11-08', '첫 버전'], ['2026-11-20', '톱니 높이 7 → 8.5mm']], '직접 제작', 'oxoo', [{ site: 'Printables', same: true, lic: 'CC BY-NC', v: 'v2', date: '2026-12-23' }, { site: 'MakerWorld', same: true, lic: 'CC BY-NC', v: 'v2', date: '2026-12-23' }, { site: 'Cults3D', same: true, lic: 'CC BY', v: 'v2', date: '2026-12-24', price: 2, cur: '€' }], 2),

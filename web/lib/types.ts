@@ -28,10 +28,11 @@ export interface Rights {
   origin: Origin; source: string; perms: Perm[]; // source: 리믹스는 원본 주소, 의뢰·구매는 만든 사람
   lic?: string; proof?: string; // 원본 라이선스, 허락받은 내용
 }
+export type Cur = '원' | '$' | '€';
 /** 판매 사이트에 올린 기록. 같은 사이트는 한 번만 적는다 */
 export interface Listing {
   site: string; same: boolean; // same: 라이선스를 목록에서 고르지 않았을 때 내 조건과 같은지
-  url?: string; date?: string; price?: number; cur?: '원' | '$' | '€'; lic?: string; v?: string; terms?: string; down?: boolean; // terms: 약관을 확인한 날, down: 내린 글
+  url?: string; date?: string; price?: number; cur?: Cur; lic?: string; v?: string; terms?: string; down?: boolean; // terms: 약관을 확인한 날, down: 내린 글
 }
 export interface Model {
   id: string; name: string; cat: string; fav: boolean; versions: Version[]; rights: Rights;
@@ -47,6 +48,13 @@ export interface PrintLog extends Setup {
 }
 export interface Printer { id: string; name: string; bed: [number, number, number] }
 export interface Material { id: string; density: number; won: number }
+/** 월 공개 일정. log: 날짜를 바꾸거나 넘긴 까닭 */
+export interface Drop { id: string; kind: 'drop'; date: string; title: string; models: string[]; done?: string; log?: string[] }
+/** 판매 한 줄: d 날짜, t 모델 이름, q 수량(1이면 비움), g 금액, f 수수료(모르면 비움), r 환불, o 주문 번호 */
+export interface SaleRow { d: string; t: string; q?: number; g: number; f?: number; r?: number; o?: string }
+/** 한 번에 가져온 판매 묶음 */
+export interface Sales { id: string; kind: 'sales'; site: string; type: '모델 판매' | '멤버십'; cur: Cur; name: string; at: string; rows: SaleRow[] }
+export interface Rates { $?: number; '€'?: number; date: string }
 export interface Data {
-  ver: 1; models: Model[]; logs: PrintLog[]; printers: Printer[]; mats: Material[]; setup: Setup; examples: boolean;
+  ver: 1; models: Model[]; logs: PrintLog[]; drops: Drop[]; sales: Sales[]; rates?: Rates; printers: Printer[]; mats: Material[]; setup: Setup; examples: boolean;
 }
