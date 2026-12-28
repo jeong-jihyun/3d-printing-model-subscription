@@ -24,10 +24,18 @@ export interface Version {
   stat?: MeshStat;
   thumb?: string;
 }
-export interface Rights { origin: Origin; source: string; perms: Perm[] }
+export interface Rights {
+  origin: Origin; source: string; perms: Perm[]; // source: 리믹스는 원본 주소, 의뢰·구매는 만든 사람
+  lic?: string; proof?: string; // 원본 라이선스, 허락받은 내용
+}
+/** 판매 사이트에 올린 기록. 같은 사이트는 한 번만 적는다 */
+export interface Listing {
+  site: string; same: boolean; // same: 라이선스를 목록에서 고르지 않았을 때 내 조건과 같은지
+  url?: string; date?: string; price?: number; cur?: '원' | '$' | '€'; lic?: string; v?: string; terms?: string; down?: boolean; // terms: 약관을 확인한 날, down: 내린 글
+}
 export interface Model {
   id: string; name: string; cat: string; fav: boolean; versions: Version[]; rights: Rights;
-  listings: { site: string; same: boolean }[]; updated: number; example?: boolean;
+  listings: Listing[]; hold?: string; updated: number; example?: boolean;
   src?: string; // 한꺼번에 등록할 때의 묶음 이름. 같은 묶음의 새 버전을 찾아 붙인다
   ai?: boolean; // AI로 만든 모델. 판매 사이트에 표시해야 하는 곳이 있다
 }

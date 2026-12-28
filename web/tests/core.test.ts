@@ -5,6 +5,7 @@ import { PATH_A, build, outline } from '../lib/mesh/build';
 import { parse3MF, parseFile, parseOBJ, parseSTL } from '../lib/mesh/parse';
 import { sampleSoup } from '../lib/mesh/shapes';
 import { NO_FILTER, addLog, cost, failReasons, find, fitsBed, grams, nextModel, nextVersionName, passes, printStats, printerName, shareText, statusOf, tooThick, usable } from '../lib/rules';
+import { cleanUrl, listingIssues, listingNote, rightsIssues, sellText } from '../lib/rights';
 import { apply, plan as syncPlan, print, toDocs, type Base, type Doc, type Remote } from '../lib/sync';
 import { MATS, PRINTERS, SETUP, empty, examples } from '../lib/seed';
 import type { Data, MeshStat, Model } from '../lib/types';
@@ -42,7 +43,7 @@ describe('판정 규칙', () => {
   const d = { ...empty(), ...examples() }, by = (n: string) => d.models.find(m => m.id === 'ex-' + n)!;
   test('상태', () => expect(['vase', 'gear', 'robot', 'stand', 'box', 'clip'].map(n => statusOf(d, by(n)))).toEqual(['다시 출력', '게시됨', '권리 확인', '공개 가능', '다시 출력', '게시됨']));
   test('새 버전을 만들면 예전 성공은 이어받지 않는다', () => { const m = { ...by('gear') }; m.versions = [...m.versions, { v: 'v3', date: '2026-12-28', note: '' }]; expect(statusOf(d, m)).toBe('다시 출력'); });
-  test('리믹스는 원본 출처까지 있어야 권리 확인이 끝난다', () => { const m = structuredClone(by('robot')); m.rights.perms = ['허용', '금지', '금지', '금지']; expect(statusOf(d, m)).toBe('권리 확인'); m.rights.source = 'https://example.com'; expect(statusOf(d, m)).toBe('공개 가능'); });
+  test('리믹스는 원본 출처와 라이선스까지 있어야 권리 확인이 끝난다', () => { const m = structuredClone(by('robot')); m.rights.perms = ['허용', '금지', '금지', '금지']; expect(statusOf(d, m)).toBe('권리 확인'); m.rights.source = 'https://example.com'; expect(statusOf(d, m)).toBe('권리 확인'); m.rights.lic = 'CC BY'; expect(statusOf(d, m)).toBe('공개 가능'); });
   test('다음에 뽑을 모델과 버전 이름', () => { expect(nextModel(d)?.id).toBe('ex-vase'); expect(nextVersionName(by('vase'))).toBe('v4'); });
   test('무게: 얇은 벽은 부피를 넘지 않는다', () => { const s = { vol: 24, area: 52 } as MeshStat; expect(grams(s, MATS[0], 100)).toBeCloseTo(24 * 1.24, 3); expect(grams(s, MATS[0], 0)).toBeCloseTo(52 * 0.08 * 1.24, 3); expect(grams({ vol: 1, area: 100 } as MeshStat, MATS[0])).toBeCloseTo(1.24, 3); });
   test('베드: 옆으로 돌리면 들어가는 것, 높이가 넘는 것', () => { const s = (p: [number, number, number][]) => ({ parts: p }) as MeshStat, P = { ...PRINTERS[0], bed: [100, 200, 150] as [number, number, number] }; expect(fitsBed(s([[190, 90, 10]]), P)).toBe(true); expect(fitsBed(s([[50, 50, 151]]), P)).toBe(false); expect(fitsBed(s([[50, 50, 50], [201, 10, 10]]), P)).toBe(false); });
@@ -58,6 +59,21 @@ describe('출력 기록', () => {
   test('성공을 적으면 상태가 바뀐다', () => { const vase = d.models[0]; expect(statusOf({ ...d, logs: addLog(L, { ...base, id: 'n', model: vase.id, v: 'v3', date: '2026-12-28' }) }, vase)).toBe('공개 가능'); });
   test('지운 프린터: 기록은 이름을 지키고 설정은 있는 것으로 바꾼다', () => { const e = { ...d, printers: [{ ...PRINTERS[0], id: 'z', name: '새것' }] }; expect(printerName(e, { printer: 'e3', printerName: '옛것' })).toBe('옛것'); expect(usable(e, SETUP).printer).toBe('z'); });
   test('재료비, 두꺼운 층, 설명글', () => { expect(cost(d, 'PLA', 50)).toBe(1000); expect(tooThick({ ...SETUP, layer: 0.32 })).toBe(false); expect(tooThick({ ...SETUP, layer: 0.4 })).toBe(true); expect(shareText(d, base)).toContain('Ender-3 V3 SE · PLA · 노즐 0.4mm'); });
+});
+
+describe('권리와 게시', () => {
+  const d = { ...empty(), ...examples() }, by = (n: string) => structuredClone(d.models.find(m => m.id === 'ex-' + n)!), R = (o: object) => rightsIssues({ rights: { origin: '리믹스', source: 'https://a.kr', perms: ['허용', '금지', '허용', '허용'], ...o } });
+  test('원본 조건과 어긋나면 막는다', () => {
+    expect(R({ lic: 'CC BY-NC' })).toEqual([]); expect(R({ lic: 'CC BY-NC', perms: ['허용', '허용', '금지', '금지'] })[0]).toContain('비영리'); expect(R({ lic: 'CC BY-ND' })[0]).toContain('공개할 수 없어요'); expect(R({ lic: '표준 라이선스 (개인용)' })[0]).toContain('공개할 수 없어요');
+    expect(R({ lic: 'CC BY-SA' })[0]).toContain('같은 조건'); expect(R({ lic: 'CC BY-NC-SA' })).toEqual([]); expect(R({}).length).toBe(1); expect(R({ lic: '따로 허락받음' }).length).toBe(1); expect(R({ lic: '따로 허락받음', proof: '메일' })).toEqual([]);
+  });
+  test('의뢰·구매는 허락 내용까지', () => { expect(R({ origin: '의뢰·구매' }).length).toBe(1); expect(R({ origin: '의뢰·구매', proof: '계약서' })).toEqual([]); });
+  test('게시한 곳의 조건이 다르면 알린다', () => { const g = by('gear'); expect(g.listings.map(l => listingIssues(g, l).length)).toEqual([0, 0, 1]); expect(listingNote(g)).toContain('Cults3D'); g.listings[2].down = true; expect(listingNote(g)).toBeNull(); g.listings[0].v = 'v1'; expect(listingNote(g)).toContain('v1'); });
+  test('예전에 저장한 게시 기록도 읽는다', () => { const g = by('gear'); expect(listingIssues(g, { site: 'a', same: true })).toEqual([]); expect(listingIssues(g, { site: 'a', same: false }).length).toBe(1); });
+  test('비영리 원본을 유료로 올리면 알린다', () => { const m = by('robot'); m.rights = { origin: '리믹스', source: 'x', lic: 'CC BY-NC', perms: ['허용', '금지', '허용', '허용'] }; expect(listingIssues(m, { site: 'a', same: true, lic: 'CC BY-NC', price: 3 }).length).toBe(1); });
+  test('보류와 내린 글', () => { const c = by('clip'); expect(statusOf(d, { ...c, hold: '' })).toBe('보류'); c.listings[0].down = true; expect(statusOf(d, c)).toBe('공개 가능'); });
+  test('주소', () => { expect(cleanUrl(' printables.com/model/1 ')).toBe('https://printables.com/model/1'); expect(cleanUrl('javascript:alert(1)')).toBeNull(); expect(cleanUrl('그냥')).toBeNull(); expect(cleanUrl('')).toBe(''); });
+  test('게시할 글', () => { const t = sellText(d, { ...by('clip'), ai: true }); expect(t).toContain('권장 출력 설정'); expect(t).toContain('할 수 있어요: 개인 출력'); expect(t).toContain('AI 도구'); expect(t).not.toContain('할 수 없어요'); });
 });
 
 describe('한꺼번에 등록', () => {

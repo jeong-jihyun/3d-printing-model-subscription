@@ -1,7 +1,8 @@
+import { live, rightsIssues } from './rights';
 import type { Data, MeshStat, Material, Model, PrintLog, Printer, Setup, Version } from './types';
 
-export type StatusName = '출력 전' | '다시 출력' | '권리 확인' | '공개 가능' | '게시됨';
-export const TONE: Record<StatusName, string> = { '출력 전': '', '다시 출력': 'bad', '권리 확인': 'warn', '공개 가능': 'ok', '게시됨': 'pri' };
+export type StatusName = '보류' | '출력 전' | '다시 출력' | '권리 확인' | '공개 가능' | '게시됨';
+export const TONE: Record<StatusName, string> = { '보류': 'warn', '출력 전': '', '다시 출력': 'bad', '권리 확인': 'warn', '공개 가능': 'ok', '게시됨': 'pri' };
 export const WHY: Record<string, string> = {
   '끼임': '움직이는 부분의 틈을 0.3~0.4mm로 늘려 보세요.', '휨': '브림을 켜고 베드 온도를 조금 올려 보세요.',
   '서포트': '서포트 간격을 넓히거나 놓는 방향을 바꿔 보세요.', '층 분리': '노즐 온도를 5~10℃ 올리고 팬을 줄여 보세요.',
@@ -12,12 +13,12 @@ export const cur = (m: Model): Version => m.versions[m.versions.length - 1];
 export const logsOf = (d: Data, m: Model, v?: string) => d.logs.filter(l => l.model === m.id && (!v || l.v === v));
 /** 지금 버전으로 성공한 기록이 있어야 통과다. 예전 버전의 성공은 이어받지 않는다. */
 export const passed = (d: Data, m: Model) => logsOf(d, m, cur(m).v).some(l => l.ok);
-export const rightsOk = (m: Model) =>
-  !m.rights.perms.includes('미확인') && (m.rights.origin === '직접 제작' || m.rights.source.trim() !== '');
+export const rightsOk = (m: Model) => !rightsIssues(m).length;
 export function statusOf(d: Data, m: Model): StatusName {
+  if (m.hold !== undefined) return '보류';
   if (!passed(d, m)) return logsOf(d, m).length ? '다시 출력' : '출력 전';
   if (!rightsOk(m)) return '권리 확인';
-  return m.listings.length ? '게시됨' : '공개 가능';
+  return live(m).length ? '게시됨' : '공개 가능';
 }
 export const needPrint = (d: Data, m: Model) => ['출력 전', '다시 출력'].includes(statusOf(d, m));
 /** 홈 맨 위에 보여 줄 모델: 다시 뽑을 것 → 아직 안 뽑은 것 */

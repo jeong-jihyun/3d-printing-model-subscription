@@ -5,14 +5,16 @@ import { useEffect, useState } from 'react';
 import { FilePick } from '@/components/filepick';
 import { Icon, type IconName } from '@/components/icons';
 import { LogList } from '@/components/logs';
+import { RightsTab } from '@/components/rights';
 import { Stage } from '@/components/stage';
 import { Badge, Heart, Pick, Seg, Sheet, Status, SubTop } from '@/components/ui';
 import { compute, meshError, meshOf, type Loaded } from '@/lib/mesh/client';
+import { live } from '@/lib/rights';
 import { WHY, cur, extOf, fitsBed, grams, hm, logsOf, md, nextVersionName, passed, rightsOk, statusOf } from '@/lib/rules';
 import { addVersion, attach, pass as hint, removeLastVersion, removeModel, renameModel, toast, useStore, type Picked } from '@/lib/store';
 import { colorOf } from '@/lib/colors';
 import type { Mode } from '@/lib/three/viewer';
-import { CATS, PERMS, UNITS, type MeshStat, type Model, type Version } from '@/lib/types';
+import { CATS, UNITS, type MeshStat, type Model, type Version } from '@/lib/types';
 
 function useMesh(m: Model | undefined, v: Version | undefined, turn = 0) {
   const [r, set] = useState<{ k: string; mesh: Loaded | null; err?: string }>({ k: '', mesh: null }), k = m && v ? `${m.id}/${v.v}/${turn}` : '';
@@ -35,7 +37,7 @@ export default function Detail() {
   if (!m || !v) return <><SubTop title="모델" back="/models" /><p className="empty">지워졌거나 없는 모델이에요.</p></>;
   const s = v.stat, bed = d.printers.find(p => p.id === bedId) ?? d.printers[0], L = logsOf(d, m), pass = passed(d, m), ok = rightsOk(m), fail = L.find(l => !l.ok), modes: Mode[] = s ? ['모양', '치수', '층', ...(pv?.stat ? (['비교'] as const) : [])] : [], md0 = modes.includes(mode) ? mode : '모양', layers = s ? Math.max(1, Math.round(s.size[2] / 0.2)) : 1, layer = Math.max(1, Math.round((layers * cut) / 100));
   const away = mesh === null && !err && !!s && !!v.file;
-  const steps = [['파일', !!(s || v.file)], ['시험 출력', pass], ['권리 확인', ok], ['게시', m.listings.length > 0]] as const, stop = steps.findIndex(x => !x[1]);
+  const steps = [['파일', !!(s || v.file)], ['시험 출력', pass], ['권리 확인', ok], ['게시', live(m).length > 0]] as const, stop = steps.findIndex(x => !x[1]);
   const info = ([['file', '파일 형식', v.sample ? 'STL' : v.file ? `${extOf(v)} · ${v.file.name}` : '파일 없음'], s && ['size', '크기', s.size.map(x => x.toFixed(1)).join(' × ') + ' mm'], s && ['wt', '예상 무게', `PLA 약 ${Math.max(1, Math.round(grams(s, d.mats[0])))} g`], L[0] && ['time', '최근 출력 시간', hm(L[0].mins)], s && ['shape', '모양', s.open ? `열린 곳 ${s.open.toLocaleString()}` : '구멍 없이 닫힘']].filter(Boolean) as [IconName, string, string][]);
   return (
     <>
@@ -64,11 +66,7 @@ export default function Detail() {
             {!pass && <p className="tip" style={fail ? undefined : { background: 'var(--soft)', color: 'var(--navy)' }}><b>{cur(m).v}은 아직 성공 기록이 없어요.</b> {!fail ? '시험 출력을 해 보고 결과를 남겨 주세요.' : fail.v === cur(m).v ? WHY[fail.why ?? '기타'] : `${fail.v}의 ‘${fail.why}’ 문제를 고친 버전이에요. 다시 뽑아 확인해 주세요.`}</p>}
             <LogList logs={L} onFix={l => { setFix(l.memo ?? ''); setOpen('ver'); }} /><Link className="btn p" href={`/prints/log?m=${m.id}`}><Icon n="plus" />결과 기록하기</Link>
           </>}
-          {tab === '권리' && <>
-            <section className="card"><h2 style={{ marginBottom: 10 }}>권리</h2><dl className="kv"><dt>만든 방법</dt><dd>{m.rights.origin}</dd>{PERMS.map((n, i) => <div key={n} style={{ display: 'contents' }}><dt>{n}</dt><dd>{m.rights.perms[i] === '미확인' ? <Badge t="미확인" tone="warn" /> : m.rights.perms[i]}</dd></div>)}</dl></section>
-            {m.listings.length > 0 && <section className="card"><h2 style={{ marginBottom: 6 }}>게시한 곳</h2>{m.listings.map(l => <div className="ln" key={l.site}><b className="g">{l.site}</b>{l.same ? <Badge t="게시됨" tone="pri" /> : <Badge t="라이선스 문장 다름" tone="warn" />}</div>)}</section>}
-            <p className="m">권리와 게시 기록 고치기는 4단계에서 열립니다.</p>
-          </>}
+          {tab === '권리' && <RightsTab m={m} />}
         </div>
       </div>
       {open === 'ver' && <VersionSheet m={m} first={fix} onClose={() => setOpen(null)} onDone={x => { setOpen(null); setSel(x); setMode('모양'); }} />}

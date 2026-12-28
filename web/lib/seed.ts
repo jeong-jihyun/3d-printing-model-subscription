@@ -21,11 +21,11 @@ export function examples(): Pick<Data, 'models' | 'logs'> {
   return {
     models: [
       model('vase', '모던 화병', '홈 데코', true, [['2026-12-02', '첫 버전'], ['2026-12-14', '목 부분을 넓힘'], ['2026-12-24', '벽 두께 1.2 → 1.8mm, 몸통을 넓힘']], '직접 제작', 'oxxo', [], 1),
-      model('gear', '기어 모델', '부품', true, [['2026-11-08', '첫 버전'], ['2026-11-20', '톱니 높이 7 → 8.5mm']], '직접 제작', 'oxxo', [{ site: 'Printables', same: true }, { site: 'MakerWorld', same: true }, { site: 'Cults3D', same: false }], 2),
+      model('gear', '기어 모델', '부품', true, [['2026-11-08', '첫 버전'], ['2026-11-20', '톱니 높이 7 → 8.5mm']], '직접 제작', 'oxoo', [{ site: 'Printables', same: true, lic: 'CC BY-NC', v: 'v2', date: '2026-12-23' }, { site: 'MakerWorld', same: true, lic: 'CC BY-NC', v: 'v2', date: '2026-12-23' }, { site: 'Cults3D', same: true, lic: 'CC BY', v: 'v2', date: '2026-12-24', price: 2, cur: '€' }], 2),
       model('robot', '로봇 피규어', '피규어', false, [['2026-12-10', '첫 버전']], '리믹스', 'o???', [], 3),
       model('stand', '스마트폰 거치대', '생활용품', true, [['2026-11-28', '첫 버전'], ['2026-12-16', '등판 86 → 100mm, 받침 턱을 높임']], '직접 제작', 'ooxo', [], 4),
       model('box', '다용도 수납함', '생활용품', false, [['2026-12-22', '첫 버전']], '직접 제작', 'oxxo', [], 5),
-      model('clip', '케이블 정리 클립', '생활용품', false, [['2026-11-30', '첫 버전'], ['2026-12-11', '고리 두께 2.8 → 3.5mm']], '직접 제작', 'ooxo', [{ site: 'Printables', same: true }], 6),
+      model('clip', '케이블 정리 클립', '생활용품', false, [['2026-11-30', '첫 버전'], ['2026-12-11', '고리 두께 2.8 → 3.5mm']], '직접 제작', 'oooo', [{ site: 'Printables', same: true, lic: 'CC BY', v: 'v2', date: '2026-12-18' }], 6),
     ],
     logs: [
       log(1, 'box', 'v1', 'e3', 'PLA', 15, 74, 205, '크기 오차', '뚜껑이 빡빡함. 틈을 0.2mm 더', '2026-12-27'), log(2, 'stand', 'v2', 'e3', 'PLA', 20, 58, 170, '', '', '2026-12-26'),

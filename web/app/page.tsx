@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { HeroCard } from '@/components/hero';
 import { Icon } from '@/components/icons';
 import { ExampleNote, Status, Thumb, Tile } from '@/components/ui';
+import { listingNote, rightsIssues } from '@/lib/rights';
 import { cur, find, logsOf, needPrint, nextModel, NO_FILTER, statusOf } from '@/lib/rules';
 import { restoreExamples, setFilter, useStore } from '@/lib/store';
 
 export default function Home() {
-  const { data: d } = useStore(), next = nextModel(d), todo = d.models.filter(m => m !== next && !['공개 가능', '게시됨'].includes(statusOf(d, m))), n = (f: (m: (typeof d.models)[0]) => boolean) => d.models.filter(f).length;
+  const { data: d } = useStore(), next = nextModel(d), todo = d.models.filter(m => m !== next && (statusOf(d, m) === '게시됨' ? !!listingNote(m) : !['공개 가능', '보류'].includes(statusOf(d, m)))), n = (f: (m: (typeof d.models)[0]) => boolean) => d.models.filter(f).length;
   const go = (status: string) => () => setFilter({ ...NO_FILTER, status });
   return (
     <>
@@ -23,7 +24,7 @@ export default function Home() {
       {d.models.length > 0 && (
         <div className="home">
           <section><div className="hd"><h2>다음 할 일</h2></div><div className="list">
-            {todo.slice(0, 4).map(m => <Link key={m.id} className="li" href={`/models/${m.id}`}><Thumb v={cur(m)} /><div><b>{m.name}</b><small>{statusOf(d, m) === '권리 확인' ? '원본 출처와 허락 범위가 비었어요' : logsOf(d, m)[0]?.memo || '아직 시험 출력 전이에요'}</small></div><Status s={statusOf(d, m)} /></Link>)}
+            {todo.slice(0, 4).map(m => <Link key={m.id} className="li" href={`/models/${m.id}`}><Thumb v={cur(m)} /><div><b>{m.name}</b><small>{statusOf(d, m) === '권리 확인' ? rightsIssues(m)[0] : statusOf(d, m) === '게시됨' ? listingNote(m) : logsOf(d, m)[0]?.memo || '아직 시험 출력 전이에요'}</small></div><Status s={statusOf(d, m)} /></Link>)}
             {!todo.length && <p className="empty card">남은 일이 없어요</p>}
           </div></section>
           <section><div className="hd"><h2>내 모델</h2><Link href="/models" onClick={go('전체')}>더보기 <Icon n="next" /></Link></div><div className="grid">{find(d, NO_FILTER).slice(0, 6).map(m => <Tile key={m.id} m={m} />)}</div></section>

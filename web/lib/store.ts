@@ -5,7 +5,7 @@ import { forget } from './mesh/client';
 import { NO_FILTER, addLog, nextVersionName, today, type Filter } from './rules';
 import { empty, examples } from './seed';
 import { apply, type Docs } from './sync';
-import type { Data, MeshStat, Model, Origin, PrintLog, Setup, Unit, Version } from './types';
+import type { Data, MeshStat, Listing, Model, Origin, Perm, PrintLog, Rights, Setup, Unit, Version } from './types';
 
 interface State { data: Data; ready: boolean; broken: boolean; filter: Filter; toast: { n: number; text: string } }
 let s: State = { data: empty(), ready: false, broken: false, filter: NO_FILTER, toast: { n: 0, text: '' } };
@@ -76,6 +76,12 @@ export async function addMany(items: BulkItem[], step: (n: number) => void) {
   change(d => ({ ...d, models: [...made, ...d.models.map(m => (more.has(m.id) ? { ...m, versions: [...m.versions, ...more.get(m.id)!], updated: Date.now() } : m))] }));
 }
 export const renameModel = (id: string, o: Pick<Model, 'name' | 'cat'>) => edit(id, m => ({ ...m, ...o }));
+export const setRights = (id: string, rights: Rights) => edit(id, m => ({ ...m, rights }));
+/** 직접 만든 여러 모델에 같은 조건을 넣는다 */
+export const setPerms = (ids: string[], perms: Perm[]) => change(d => ({ ...d, models: d.models.map(m => (ids.includes(m.id) ? { ...m, rights: { ...m.rights, perms: [...perms] }, updated: Date.now() } : m)) }));
+export const setHold = (id: string, hold?: string) => edit(id, m => ({ ...m, hold }));
+export const saveListing = (id: string, l: Listing, was?: string) => edit(id, m => { const at = m.listings.findIndex(x => x.site === (was ?? l.site)); return { ...m, listings: at < 0 ? [...m.listings, l] : m.listings.map((x, i) => (i === at ? l : x)) }; });
+export const removeListing = (id: string, site: string) => edit(id, m => ({ ...m, listings: m.listings.filter(l => l.site !== site) }));
 export const toggleFav = (id: string) => change(d => ({ ...d, models: d.models.map(m => (m.id === id ? { ...m, fav: !m.fav } : m)) }));
 export async function removeModel(id: string) {
   change(d => ({ ...d, models: d.models.filter(m => m.id !== id), logs: d.logs.filter(l => l.model !== id) })); await dropFiles(id).catch(() => {});
