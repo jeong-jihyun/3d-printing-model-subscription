@@ -51,6 +51,7 @@ export function find(d: Data, f: Filter): Model[] {
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const md = (s: string) => s.slice(5).replace('-', '/');
 export const hm = (t: number) => `${t >= 60 ? Math.floor(t / 60) + '시간 ' : ''}${t % 60 ? (t % 60) + '분' : ''}`.trim() || '0분';
+export const sizeText = (a: number[]) => a.map(n => +n.toFixed(1)).join(' × ') + ' mm';
 export const mb = (n: number) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + 'KB' : (n / 1048576).toFixed(1) + 'MB');
 
 export const matOf = (d: Data, id: string) => d.mats.find(m => m.id === id) ?? d.mats[0];

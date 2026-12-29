@@ -101,7 +101,7 @@ export function saveLog(o: Omit<PrintLog, 'id' | 'printerName'> & { id?: string 
 }
 export const removeLog = (id: string) => change(d => ({ ...d, logs: d.logs.filter(l => l.id !== id) }));
 /** 다음 화면에 한 번만 넘기는 값 */
-export const pass: { tab?: '정보' | '출력' | '권리'; fix?: string; prints?: string; member?: '일정' | '판매' } = {};
+export const pass: { tab?: '정보' | '출력' | '권리'; fix?: string; prints?: '할 것' | '기록' | '통과'; member?: '일정' | '판매' } = {};
 export const saveDrop = (x: Drop) => change(d => ({ ...d, drops: d.drops.some(y => y.id === x.id) ? d.drops.map(y => (y.id === x.id ? x : y)) : [...d.drops, x] }));
 export const removeDrop = (id: string) => change(d => ({ ...d, drops: d.drops.filter(x => x.id !== id) }));
 export const pushBack = (id: string, models: string[]) => { const n = crypto.randomUUID(); change(d => ({ ...d, drops: postpone(d.drops, id, models, id.startsWith('ex-') ? 'ex-' + n : n) })); };

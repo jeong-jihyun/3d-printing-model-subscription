@@ -24,7 +24,7 @@ export default function My() {
           <section className="stat"><h2>나의 통계</h2><div><p>출력<b>{st.n}회</b></p><p>출력 시간<b>{st.mins < 60 ? `${st.mins}분` : `${Math.round(st.mins / 60)}시간`}</b></p><p>성공률<b>{st.rate === null ? '–' : `${st.rate}%`}</b></p></div></section>
           <nav className="card" aria-label="바로 가기">
             <Link className="ln" href="/models" onClick={() => setFilter({ ...NO_FILTER, fav: true })}><Icon n="heart" /><b className="g">관심 모델</b><small>{d.models.filter(m => m.fav).length}개</small><Icon n="next" /></Link>
-            <Link className="ln" href="/prints" onClick={() => { pass.prints = '통과 설정'; }}><Icon n="ok" /><b className="g">통과 설정</b><small>{passes(d.logs).length}개</small><Icon n="next" /></Link>
+            <Link className="ln" href="/prints" onClick={() => { pass.prints = '통과'; }}><Icon n="ok" /><b className="g">통과 설정</b><small>{passes(d.logs).length}개</small><Icon n="next" /></Link>
             <Link className="ln" href="/prints/setup"><Icon n="fil" /><b className="g">기본 출력 설정</b><small>{d.setup.mat} · {d.setup.layer}mm</small><Icon n="next" /></Link>
           </nav>
           <section className="card"><h2 style={{ marginBottom: 8 }}>저장</h2><dl className="kv"><dt>모델 / 버전</dt><dd>{d.models.length}개 / {d.models.reduce((n, m) => n + m.versions.length, 0)}개</dd><dt>내 3D 파일</dt><dd>{files.length ? `${files.length}개 · ${mb(used)}` : '없음'}</dd>{free && <><dt>이 기기에 남은 공간</dt><dd>약 {free}</dd></>}</dl><p className="m" style={{ marginTop: 10 }}>{account.step === 'in' ? '모델 정보와 기록은 계정에 저장돼요. 3D 원본 파일은 이 브라우저에만 있으니 따로 보관해 주세요.' : '이 브라우저에만 저장돼요. 브라우저 기록을 지우면 함께 사라지니 원본 파일은 따로 보관해 주세요.'} <Link className="a" href="/privacy">저장하는 정보</Link></p><Backup /></section>

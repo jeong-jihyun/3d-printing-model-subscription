@@ -11,7 +11,7 @@ import type { Setup } from '@/lib/types';
 const NOZZLE = [0.2, 0.4, 0.6, 0.8], LAYER = [0.08, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.4];
 export default function Page() { return <Suspense><SetupForm /></Suspense>; }
 function SetupForm() {
-  const { data: d } = useStore(), router = useRouter(), from = useSearchParams().get('m'), back = from ? `/models/${from}` : '/prints';
+  const { data: d } = useStore(), router = useRouter(), q = useSearchParams(), from = q.get('m'), back = from && q.get('from') !== 'prints' ? `/models/${from}` : '/prints';
   const [id, setId] = useState(from ?? nextModel(d)?.id ?? d.models[0]?.id), [s, set] = useState<Setup>(() => usable(d, d.setup)), m = d.models.find(x => x.id === id) ?? d.models[0];
   if (!m) return <><SubTop title="출력 설정" back="/prints" /><NoModel back="/prints" /></>;
   const up = (o: Partial<Setup>) => set({ ...s, ...o }), v = cur(m), st = v.stat, bed = d.printers.find(p => p.id === s.printer)!, g = st ? Math.max(1, Math.round(grams(st, matOf(d, s.mat), s.infill))) : 0, last = logsOf(d, m)[0];
