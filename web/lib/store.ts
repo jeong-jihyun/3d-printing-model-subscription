@@ -77,6 +77,7 @@ export async function addMany(items: BulkItem[], step: (n: number) => void) {
     }
   } catch (e) { await Promise.all(keys.map(k => dropFile(k).catch(() => {}))); throw e; }
   change(d => ({ ...d, models: [...made, ...d.models.map(m => (more.has(m.id) ? { ...m, versions: [...m.versions, ...more.get(m.id)!], updated: Date.now() } : m))] }));
+  await queue; // ‘등록했어요’라고 알리기 전에 저장을 끝낸다
 }
 export const renameModel = (id: string, o: Pick<Model, 'name' | 'cat' | 'use' | 'care'>) => edit(id, m => ({ ...m, ...o }));
 export const setRights = (id: string, rights: Rights) => edit(id, m => ({ ...m, rights }));
