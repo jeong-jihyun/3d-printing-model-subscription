@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { dropFile, dropFiles, fileKey, loadData, putFile, saveData } from './db';
 import { forget } from './mesh/client';
 import { NO_FILTER, addLog, nextVersionName, today, type Filter } from './rules';
-import { empty, examples } from './seed';
+import { book, empty, examples, withBook } from './seed';
 import { postpone } from './drops';
 import { apply, type Docs } from './sync';
 import type { Data, Drop, MeshStat, Listing, Model, Origin, Perm, PrintLog, Rights, Sales, Setup, Unit, Version } from './types';
@@ -14,13 +14,15 @@ const subs = new Set<() => void>(), first = s;
 const set = (p: Partial<State>) => { s = { ...s, ...p }; subs.forEach(f => f()); };
 export const useStore = () => useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => s, () => first);
 
+/** 처음 연 기기의 자료 */
+const fresh = (): Data => { const e = examples(); return { ...empty(), ...e, models: [...e.models, ...book()], examples: true }; };
 let started = false, queue: Promise<unknown> = Promise.resolve();
 export function start() {
   if (started) return; started = true;
   loadData<Data>().then(d => {
-    if (d) set({ data: { ...empty(), ...d }, ready: true }); // 예전 단계에서 저장한 자료에 없는 칸을 채운다
-    else { const d0 = { ...empty(), ...examples(), examples: true }; set({ data: d0, ready: true }); void saveData(d0).catch(() => set({ broken: true })); }
-  }).catch(() => set({ data: { ...empty(), ...examples(), examples: true }, ready: true, broken: true }));
+    if (d) set({ data: withBook({ ...empty(), book: undefined, ...d }), ready: true }); // 예전 단계에서 저장한 자료에 없는 칸을 채운다
+    else { const d0 = fresh(); set({ data: d0, ready: true }); void saveData(d0).catch(() => set({ broken: true })); }
+  }).catch(() => set({ data: fresh(), ready: true, broken: true }));
 }
 export const toast = (text: string) => set({ toast: { n: s.toast.n + 1, text } });
 export const setFilter = (f: Partial<Filter>) => set({ filter: { ...s.filter, ...f } });
@@ -37,7 +39,7 @@ export async function putSynced(set: Docs, drop: string[]) {
 /** 백업에서 되살린 자료를 넣는다 */
 export const putBack = (set: Docs) => change(d => apply(d, set, []));
 /** 이 기기의 내 자료를 비운다(예시는 처음 상태로) */
-export async function resetData() { const ids = s.data.models.map(m => m.id); change(() => ({ ...empty(), ...examples(), examples: true }), true); await queue; await Promise.all(ids.map(id => dropFiles(id).catch(() => {}))); }
+export async function resetData() { const ids = s.data.models.map(m => m.id); change(() => (fresh()), true); await queue; await Promise.all(ids.map(id => dropFiles(id).catch(() => {}))); }
 /** 다른 기기에서 넣은 버전의 3D 파일을 이 기기에도 넣는다 */
 export async function attach(m: Model, v: Version, f: File) { await putFile(fileKey(m.id, v.v), f); forget(fileKey(m.id, v.v)); }
 function change(f: (d: Data) => Data, quiet = false) {
@@ -117,6 +119,6 @@ export function removeExamples() {
   ids.forEach(id => void dropFiles(id).catch(() => {}));
 }
 export const restoreExamples = () => change(d => {
-  const e = examples(), rest = d.models.filter(m => !m.example);
+  const e = examples(), rest = d.models.filter(m => !m.example); e.models.push(...book().filter(x => !rest.some(m => m.id === x.id)));
   return { ...d, examples: true, models: [...rest, ...e.models], logs: [...d.logs.filter(l => !l.id.startsWith('ex-')), ...e.logs], drops: [...d.drops.filter(x => !x.id.startsWith('ex-')), ...e.drops] };
 });

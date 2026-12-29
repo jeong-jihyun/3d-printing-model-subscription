@@ -43,17 +43,17 @@ export default function Detail() {
     <>
       <div className="det">
         <div className="stack">
-          <Stage photo={v.thumb} mesh={mesh} old={old} mode={md0} color={colorOf(v.sample)} bed={bed?.bed ?? [220, 220, 250]} flat={v.sample?.startsWith('gear')} cut={md0 === '층' ? layer * 0.2 : undefined} message={err ?? (away ? '3D 파일은 넣은 기기에 있어요.' : v.file ? `${extOf(v)} 파일은 3D로 볼 수 없어 이름만 기록했어요.` : '아직 3D 파일이 없어요. 새 버전으로 파일을 넣어 보세요.')}>
+          <Stage photo={v.thumb} mesh={mesh} old={old} mode={md0} color={colorOf(v.sample)} bed={bed?.bed ?? [220, 220, 250]} flat={v.sample?.startsWith('gear')} cut={md0 === '층' ? layer * 0.2 : undefined} message={err ?? (away ? (m.example ? '사진으로 보여 드려요. 3D 파일은 공개하지 않아요.' : '3D 파일은 넣은 기기에 있어요.') : v.file ? `${extOf(v)} 파일은 3D로 볼 수 없어 이름만 기록했어요.` : '아직 3D 파일이 없어요. 새 버전으로 파일을 넣어 보세요.')}>
             <Link className="ic" style={{ left: 14 }} href="/models" aria-label="뒤로"><Icon n="back" /></Link><span className="ic" style={{ right: 14 }}><Heart m={m} /></span>
           </Stage>
-          {away && <AttachFile m={m} v={v} onDone={() => setTurn(turn + 1)} />}
+          {away && !m.example && <AttachFile m={m} v={v} onDone={() => setTurn(turn + 1)} />}
           {s && !away && <Seg label="3D 보기 방법" items={modes.map(x => [x, x] as const)} value={md0} onPick={setMode} />}
           {s && md0 === '치수' && bed && <div className="row"><select className="in" style={{ flex: 1 }} aria-label="프린터 선택" value={bed.id} onChange={e => setBed(e.target.value)}>{d.printers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{fitsBed(s, bed) ? <Badge t="베드에 들어가요" tone="ok" /> : <Badge t="나눠야 해요" tone="bad" />}</div>}
           {s && md0 === '층' && <div className="card"><div className="hd" style={{ margin: 0 }}><label htmlFor="lay"><b>층 미리보기</b></label><span className="m">{layer} / {layers}층 · 높이 {Math.min(s.size[2], layer * 0.2).toFixed(1)}mm</span></div><input type="range" id="lay" min={1} max={100} value={cut} onChange={e => setCut(+e.target.value)} /></div>}
           {s && md0 === '비교' && pv?.stat && <Compare a={pv.v} b={v.v} x={pv.stat} y={s} g={q => grams(q, d.mats[0])} />}
         </div>
         <div className="stack side">
-          <div className="row" style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}><h1 style={{ marginBottom: 9 }}>{m.name} {v.v}</h1><div className="wrap"><Status s={statusOf(d, m)} /><Badge t={m.cat} />{m.example && <Badge t="예시" />}{m.ai && <Badge t="AI로 제작" />}</div></div><button className="ic" onClick={() => setOpen('edit')} aria-label="모델 고치기"><Icon n="edit" /></button></div>
+          <div className="row" style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}><h1 style={{ marginBottom: 9 }}>{m.name} {v.v}</h1><div className="wrap"><Status s={statusOf(d, m)} /><Badge t={m.cat} />{m.example && !m.src && <Badge t="예시" />}{m.ai && <Badge t="AI로 제작" />}</div></div><button className="ic" onClick={() => setOpen('edit')} aria-label="모델 고치기"><Icon n="edit" /></button></div>
           <ol className="flow">{steps.map(([n, y], i) => <li key={n} className={y ? 'y' : i === stop ? 'n' : ''}>{n}</li>)}</ol>
           <Seg<Tab> label="모델 내용" items={[['정보', '정보'], ['출력', `출력 ${L.length}`], ['권리', '권리·게시']]} value={tab} onPick={setTab} />
           {tab === '정보' && <>

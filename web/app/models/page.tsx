@@ -7,7 +7,7 @@ import { find } from '@/lib/rules';
 import { clearFilter, setFilter, useStore } from '@/lib/store';
 
 export default function Models() {
-  const { data: d, filter: f } = useStore(), cats = ['전체', ...new Set(d.models.map(m => m.cat))], on = f.status !== '전체' || f.ext !== '전체' || f.fav || f.sort !== '최근', list = find(d, f), open = d.models.filter(m => m.rights.origin === '직접 제작' && rightsIssues(m).length).length;
+  const { data: d, filter: f } = useStore(), cats = ['전체', ...new Set(d.models.map(m => m.cat))], on = f.status !== '전체' || f.ext !== '전체' || f.fav || f.sort !== '최근', list = find(d, f), open = d.models.filter(m => !m.example && m.rights.origin === '직접 제작' && rightsIssues(m).length).length;
   return (
     <>
       <TabTop title="모델"><Link className="btn p s" href="/models/new"><Icon n="plus" />모델 추가</Link></TabTop>

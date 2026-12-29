@@ -58,4 +58,5 @@ export interface Sales { id: string; kind: 'sales'; site: string; type: '모델 
 export interface Rates { $?: number; '€'?: number; date: string }
 export interface Data {
   ver: 1; models: Model[]; logs: PrintLog[]; drops: Drop[]; sales: Sales[]; rates?: Rates; printers: Printer[]; mats: Material[]; setup: Setup; examples: boolean;
+  book?: number; // 처음부터 들어 있는 판매용 모델을 어디까지 넣었는지
 }

@@ -38,4 +38,4 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     </dialog>
   );
 }
-export function ExampleNote() { const { data } = useStore(); return data.examples ? <p className="sample">예시로 넣어 둔 모델이 섞여 있어요. 마이에서 한 번에 지울 수 있습니다.</p> : null; }
+export function ExampleNote() { const { data } = useStore(); return data.examples ? <p className="sample">처음부터 들어 있는 모델이 섞여 있어요. 마이에서 한 번에 지울 수 있습니다.</p> : null; }

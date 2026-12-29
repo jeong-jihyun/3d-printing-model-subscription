@@ -80,7 +80,7 @@ async function run(retry = 3): Promise<void> {
   if (!Object.keys(server).length && Object.keys(l.docs).length) { const { data, error } = await c.from('layer_consents').select('version'); if (error) return put({ state: 'offline' }); if (!data.length) { await keep({ user: me.id, docs: {} }); return put({ step: 'consent', state: 'ok' }); } }
   for (let i = 0; i < need.length; i += BATCH) { const { data, error } = await c.from('layer_data').select('key,rev,data').in('key', need.slice(i, i + BATCH)); if (error) return put({ state: 'offline' }); for (const r of data as Row[]) server[r.key] = { rev: r.rev, data: r.data ?? null }; }
   if (!ok()) return;
-  const p = plan(toDocs(getData()), l.docs, server); await putSynced(p.set, p.drop); await keep({ user: me.id, docs: p.base });
+  const p = plan(toDocs(getData()), l.docs, server); await putSynced(p.set, [...p.drop, ...need.filter(k => k.startsWith('m:') && !server[k].data && getData().models.some(m => m.example && 'm:' + m.id === k))]); // 계정에서 지운 모델은 처음부터 들어 있던 것도 뺀다 await keep({ user: me.id, docs: p.base });
   let stale = false, fail: Account['state'] = 'ok';
   for (let i = 0; i < p.push.length; i += BATCH) {
     if (!ok()) return; const part = p.push.slice(i, i + BATCH), { data, error } = await c.rpc('layer_put', { p_items: part });

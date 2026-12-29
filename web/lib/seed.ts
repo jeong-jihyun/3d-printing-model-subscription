@@ -1,4 +1,5 @@
 import type { Data, MeshStat, Setup, Model, Perm, PrintLog, Printer, Material } from './types';
+import catalog from './catalog.json';
 import stats from './sample-stats.json';
 
 export const PRINTERS: Printer[] = [{ id: 'e3', name: 'Ender-3 V3 SE', bed: [220, 220, 250] }];
@@ -6,7 +7,7 @@ export const MATS: Material[] = [{ id: 'PLA', density: 1.24, won: 20000 }, { id:
 export const SETUP: Setup = { printer: 'e3', mat: 'PLA', nozzle: 0.4, layer: 0.2, infill: 15, support: false };
 /** 필요할 때 골라 넣는 재료(밀도 g/cm³, 단가는 처음 값) */
 export const MORE_MATS: Material[] = [{ id: 'ABS', density: 1.04, won: 20000 }, { id: 'ASA', density: 1.07, won: 30000 }, { id: '나일론', density: 1.14, won: 50000 }, { id: 'PC', density: 1.2, won: 45000 }];
-export const empty = (): Data => ({ ver: 1, models: [], logs: [], drops: [], sales: [], printers: structuredClone(PRINTERS), mats: structuredClone(MATS), setup: { ...SETUP }, examples: false });
+export const empty = (): Data => ({ ver: 1, models: [], logs: [], drops: [], sales: [], printers: structuredClone(PRINTERS), mats: structuredClone(MATS), setup: { ...SETUP }, examples: false, book: BOOK });
 
 const S = stats as unknown as Record<string, MeshStat>;
 const model = (id: string, name: string, cat: string, fav: boolean, vs: [string, string][], origin: Model['rights']['origin'], perms: string, listings: Model['listings'], n: number): Model => ({
@@ -17,6 +18,16 @@ const model = (id: string, name: string, cat: string, fav: boolean, vs: [string,
 const log = (i: number, m: string, v: string, printer: string, mat: string, infill: number, grams: number, mins: number, why: string, memo: string, date: string): PrintLog =>
   ({ id: 'ex-' + i, model: 'ex-' + m, v, printer, mat, nozzle: 0.4, layer: 0.2, infill, support: m === 'robot', grams, mins, ok: !why, why: why || undefined, memo, date });
 
+/** 처음부터 보여 주는 판매용 모델. 사진과 설명만 있고 3D 파일은 없다. ID가 운영자 계정의 것과 같아서 운영자가 로그인하면 계정 것으로 바뀐다. 늘릴 때는 BOOK을 올린다 */
+export const BOOK = 1;
+export const book = (): Model[] => (catalog as unknown as Pick<Model, 'id' | 'name' | 'cat' | 'src' | 'use' | 'care' | 'versions'>[]).map((m, i) => ({
+  ...structuredClone(m), fav: false, example: true, ai: true, updated: 900 - i, listings: [], rights: { origin: '직접 제작', source: '', perms: ['허용', '미확인', '미확인', '미확인'] },
+}));
+/** 예전에 저장한 자료에 새로 들어온 모델을 한 번만 더한다. 예시를 지운 사람에게는 넣지 않는다 */
+export function withBook(d: Data): Data {
+  if ((d.book ?? 0) >= BOOK) return d; if (!d.examples) return { ...d, book: BOOK };
+  return { ...d, book: BOOK, models: [...d.models, ...book().filter(x => !d.models.some(m => m.id === x.id))] };
+}
 /** 예시 공개일은 늘 며칠 뒤로 보이게 한다 */
 const soon = (n: number) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 export function examples(): Pick<Data, 'models' | 'logs' | 'drops'> {

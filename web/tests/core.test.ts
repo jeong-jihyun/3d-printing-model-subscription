@@ -10,7 +10,7 @@ import { pack, unpack } from '../lib/backup';
 import { apply, plan as syncPlan, print, toDocs, type Base, type Doc, type Remote } from '../lib/sync';
 import { calendar, cannotJoin, dropState, nextMonthDate, postpone } from '../lib/drops';
 import { curOf, day, fresh, guess, money, month, orderOf, read, table, tops } from '../lib/sales';
-import { MATS, PRINTERS, SETUP, empty, examples } from '../lib/seed';
+import { BOOK, MATS, PRINTERS, SETUP, book, empty, examples, withBook } from '../lib/seed';
 import type { Data, Drop, MeshStat, Model, Sales } from '../lib/types';
 
 // 20×30×40 상자 (z가 위)
@@ -135,4 +135,15 @@ describe('기기끼리 맞추기', () => {
   test('서버가 비워졌으면 다시 올린다', () => { const { a, s } = two(); s.rows = {}; expect(a.sync().push.length).toBe(2); expect(names(a)).toEqual(['하나']); });
   test('공개 일정과 판매, 환율도 오가고 지워진다', () => { const { a, b } = two(); a.d.drops.push({ id: B, kind: 'drop', date: '2027-01-01', title: '', models: [A] }); a.d.sales.push({ id: A, kind: 'sales', site: 'x', type: '멤버십', cur: '$', name: '', at: '', rows: [] }); a.d.rates = { $: 1400, date: '2026-12-28' }; a.sync(); b.sync(); expect(b.d.drops.map(x => x.id)).toContain(B); expect(b.d.sales.length).toBe(1); expect(b.d.rates?.$).toBe(1400); expect(b.d.logs.length).toBe(8); expect(b.sync().push).toEqual([]); b.d.drops = b.d.drops.filter(x => x.id !== B); b.d.sales = []; b.sync(); a.sync(); expect(a.d.sales).toEqual([]); expect(a.d.drops.map(x => x.id)).toEqual(['ex-d1']); });
   test('칸 순서가 달라도 같은 내용', () => { expect(print({ a: 1, b: [{ c: 1, d: undefined }] })).toBe(print({ b: [{ c: 1 }], a: 1 })); expect(print(null)).toBe(''); });
+});
+
+describe('처음부터 보이는 판매용 모델', () => {
+  const b = book(), old = { ...empty(), ...examples(), examples: true, book: undefined };
+  test('80종이고 ID·사진이 겹치지 않으며 서버에 올리지 않는다', () => { expect(b.length).toBe(80); expect(new Set(b.map(m => m.id)).size).toBe(80); expect(new Set(b.map(m => m.versions.at(-1)!.thumb)).size).toBe(80); expect(Object.keys(toDocs({ ...empty(), models: b }))).toEqual(['set']); });
+  test('예전 자료에 한 번만 더하고, 이미 있는 모델은 그대로 둔다', () => {
+    const mine: Model = { ...b[0], name: '내가 고친 이름', example: undefined }, d = withBook({ ...old, models: [...old.models, mine] });
+    expect(d.models.length).toBe(86); expect(d.models.find(m => m.id === mine.id)!.name).toBe('내가 고친 이름'); expect(d.book).toBe(BOOK); expect(withBook({ ...d, models: [] }).models.length).toBe(0);
+  });
+  test('예시를 지운 사람에게는 다시 넣지 않는다', () => expect(withBook({ ...empty(), examples: false, book: undefined }).models.length).toBe(0));
+  test('운영자가 로그인하면 계정 것으로 바뀐다', () => { const d = withBook(old), m: Model = { ...b[3], name: '계정 것', example: undefined }, r = apply(d, { ['m:' + m.id]: m }, []); expect(r.models.length).toBe(86); expect(r.models.find(x => x.id === m.id)!.example).toBeUndefined(); });
 });
